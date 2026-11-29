@@ -8,7 +8,7 @@ import { CategoriesModule } from './modules/categories/categories.module.js';
 import { GamesModule } from './games/games.module.js';
 import { CafesModule } from './modules/cafe/cafes.module.js';
 // import { GamesModule } from './modules/games/games.module.js';
-
+import { OrdersModule } from './modules/orders/orders.module.js';
 
 @Module({
   imports: [
@@ -18,6 +18,7 @@ import { CafesModule } from './modules/cafe/cafes.module.js';
     CategoriesModule,
     GamesModule,
     CafesModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

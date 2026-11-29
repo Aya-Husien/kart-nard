@@ -18,9 +18,7 @@ export function configureSwagger(app: INestApplication): void {
     swaggerOptions: {
       withCredentials: true,
 
-      requestInterceptor: (request: {
-        headers: Record<string, string>;
-      }) => {
+      requestInterceptor: (request: { headers: Record<string, string> }) => {
         request.headers = request.headers || {};
         request.headers['X-CSRF-Protection'] = '1';
 

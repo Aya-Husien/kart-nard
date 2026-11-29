@@ -1,4 +1,3 @@
-
 import {
   ArgumentsHost,
   Catch,
@@ -39,9 +38,9 @@ export class HttpErrorFilter implements ExceptionFilter {
           code: 'ALREADY_EXISTS',
           message: 'Resource already exists',
           details: exception.errors.map((e) => ({
-        field: e.path,
-        message: 'must be unique',
-      })),
+            field: e.path,
+            message: 'must be unique',
+          })),
         },
       });
       return;
@@ -59,20 +58,20 @@ export class HttpErrorFilter implements ExceptionFilter {
       return;
     }
 
-  // 3. CHECK constraint (pg code 23514)
-if (
-  exception instanceof DatabaseError &&
-  (exception.parent as { code?: string } | undefined)?.code === '23514'
-) {
-  res.status(HttpStatus.CONFLICT).json({
-    error: {
-      code: 'CONSTRAINT_VIOLATION',
-      message: 'Operation violates a data integrity rule',
-      details: [],
-    },
-  });
-  return;
-}
+    // 3. CHECK constraint (pg code 23514)
+    if (
+      exception instanceof DatabaseError &&
+      (exception.parent as { code?: string } | undefined)?.code === '23514'
+    ) {
+      res.status(HttpStatus.CONFLICT).json({
+        error: {
+          code: 'CONSTRAINT_VIOLATION',
+          message: 'Operation violates a data integrity rule',
+          details: [],
+        },
+      });
+      return;
+    }
     // 3. Sequelize Validation
     if (exception instanceof ValidationError) {
       res.status(HttpStatus.BAD_REQUEST).json({
@@ -80,9 +79,9 @@ if (
           code: 'VALIDATION_FAILED',
           message: 'Validation failed',
           details: exception.errors.map((e) => ({
-        field: e.path,
-        message: e.message,
-      })),
+            field: e.path,
+            message: e.message,
+          })),
         },
       });
       return;
@@ -92,15 +91,13 @@ if (
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       if (status >= 500) {
-      this.logger.error(exception.message, exception.stack);
-                         }
+        this.logger.error(exception.message, exception.stack);
+      }
       const raw = exception.getResponse();
 
       const body: ErrorBody =
-        typeof raw === 'object' &&
-        raw !== null &&
-        !Array.isArray(raw)
-          ? raw as ErrorBody
+        typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+          ? (raw as ErrorBody)
           : {};
 
       res.status(status).json({
@@ -115,12 +112,8 @@ if (
 
     // 5. Unknown / Internal Errors
     this.logger.error(
-      exception instanceof Error
-        ? exception.message
-        : String(exception),
-      exception instanceof Error
-        ? exception.stack
-        : undefined,
+      exception instanceof Error ? exception.message : String(exception),
+      exception instanceof Error ? exception.stack : undefined,
     );
 
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({

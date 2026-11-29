@@ -1,9 +1,6 @@
 import { NestFactory, Reflector } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-import {
-  ClassSerializerInterceptor,
-  ValidationPipe,
-} from '@nestjs/common';
+import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { configureSwagger } from './config/swagger.config.js';
 import { configureSession } from './config/session.config.js';
@@ -32,6 +29,7 @@ async function bootstrap() {
   configureSwagger(app);
 
   await app.listen(process.env.PORT ?? 3000);
+  await bootstrap();
 }
 
-await bootstrap();
+

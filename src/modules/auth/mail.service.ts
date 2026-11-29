@@ -35,7 +35,6 @@ export class MailService {
       });
 
       this.logger.log(`Email accepted by SMTP: ${info.messageId}`);
-      
     } catch (error) {
       const err = error as Error & {
         code?: string;

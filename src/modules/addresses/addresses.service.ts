@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Address } from './models/address.model.js';
 import { CreateAddressDto } from './dto/create-address.dto.js';
@@ -6,14 +10,19 @@ import { UpdateAddressDto } from './dto/update-address.dto.js';
 
 @Injectable()
 export class AddressesService {
-  constructor(@InjectModel(Address) private readonly addresses: typeof Address) {}
+  constructor(
+    @InjectModel(Address) private readonly addresses: typeof Address,
+  ) {}
 
   async create(userId: number, dto: CreateAddressDto) {
     const address = await this.addresses.create({
       user_id: userId,
       address: dto.address,
       city: dto.city,
-      location: { latitude: dto.location.latitude, longitude: dto.location.longitude },
+      location: {
+        latitude: dto.location.latitude,
+        longitude: dto.location.longitude,
+      },
       notes: dto.notes ?? null,
     });
     return { message: 'Address created successfully', ...this.toData(address) };
@@ -24,13 +33,15 @@ export class AddressesService {
       where: { user_id: userId },
       order: [['id', 'DESC']],
     });
-    return { addresses: addresses.map(address => this.toData(address)) };
+    return { addresses: addresses.map((address) => this.toData(address)) };
   }
 
   // Reusable ownership check for the Orders module.
   async findOwned(userId: number, id: number): Promise<Address> {
     this.validateId(id);
-    const address = await this.addresses.findOne({ where: { id, user_id: userId } });
+    const address = await this.addresses.findOne({
+      where: { id, user_id: userId },
+    });
     if (!address) throw new NotFoundException('Address not found');
     return address;
   }
@@ -41,14 +52,20 @@ export class AddressesService {
 
   async update(userId: number, id: number, dto: UpdateAddressDto) {
     this.validateId(id);
-    const changes: Partial<Pick<Address, 'address' | 'city' | 'location' | 'notes'>> = {};
+    const changes: Partial<
+      Pick<Address, 'address' | 'city' | 'location' | 'notes'>
+    > = {};
     if (dto.address !== undefined) changes.address = dto.address;
     if (dto.city !== undefined) changes.city = dto.city;
     if (dto.location !== undefined) {
-      changes.location = { latitude: dto.location.latitude, longitude: dto.location.longitude };
+      changes.location = {
+        latitude: dto.location.latitude,
+        longitude: dto.location.longitude,
+      };
     }
     if (dto.notes !== undefined) changes.notes = dto.notes;
-    if (!Object.keys(changes).length) throw new BadRequestException('Provide at least one field to update');
+    if (!Object.keys(changes).length)
+      throw new BadRequestException('Provide at least one field to update');
 
     const [count, rows] = await this.addresses.update(changes, {
       where: { id, user_id: userId },
@@ -61,7 +78,9 @@ export class AddressesService {
 
   async remove(userId: number, id: number) {
     this.validateId(id);
-    const count = await this.addresses.destroy({ where: { id, user_id: userId } });
+    const count = await this.addresses.destroy({
+      where: { id, user_id: userId },
+    });
     if (!count) throw new NotFoundException('Address not found');
     return { message: 'Address deleted successfully' };
   }
