@@ -3,11 +3,18 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { CoreModule } from './core.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { AddressesModule } from './modules/addresses/addresses.module.js';
+import { CategoriesModule } from './modules/categories/categories.module.js';
+// import { GamesModule } from './modules/games/games.module.js';
+
 
 @Module({
   imports: [
     CoreModule,
     AuthModule,
+    AddressesModule,
+    CategoriesModule,
+    // GamesModule
   ],
   controllers: [AppController],
   providers: [AppService],
