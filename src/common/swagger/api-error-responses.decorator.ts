@@ -12,6 +12,10 @@ const DESCRIPTIONS: Record<number, string> = {
 export const ApiErrorResponses = (...statuses: number[]) =>
   applyDecorators(
     ...statuses.map((status) =>
-      ApiResponse({ status, description: DESCRIPTIONS[status], type: ErrorResponseDto }),
+      ApiResponse({
+        status,
+        description: DESCRIPTIONS[status],
+        type: ErrorResponseDto,
+      }),
     ),
   );

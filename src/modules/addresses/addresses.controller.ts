@@ -1,10 +1,25 @@
 import {
-  Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Req,
-  UnauthorizedException, UseGuards,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Req,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import {
-  ApiTags, ApiCookieAuth, ApiOperation, ApiCreatedResponse, ApiOkResponse,
-  ApiBadRequestResponse, ApiUnauthorizedResponse, ApiNotFoundResponse,
+  ApiTags,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiBadRequestResponse,
+  ApiUnauthorizedResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import '../auth/session.types.js';
@@ -49,7 +64,11 @@ export class AddressesController {
   @ApiOperation({ summary: 'Update my address' })
   @ApiOkResponse({ type: ApiResponseDto })
   @ApiNotFoundResponse({ type: ApiResponseDto })
-  update(@Req() req: Request, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateAddressDto) {
+  update(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAddressDto,
+  ) {
     return this.addresses.update(this.userId(req), id, dto);
   }
 

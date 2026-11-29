@@ -6,7 +6,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { AddressesModule } from './modules/addresses/addresses.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
 // import { GamesModule } from './modules/games/games.module.js';
-
+import { OrdersModule } from './modules/orders/orders.module.js';
 
 @Module({
   imports: [
@@ -15,6 +15,7 @@ import { CategoriesModule } from './modules/categories/categories.module.js';
     AddressesModule,
     CategoriesModule,
     // GamesModule
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

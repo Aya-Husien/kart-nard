@@ -7,7 +7,9 @@ import { UpdateCategoryDto } from './dto/update-category.dto.js';
 
 @Injectable()
 export class CategoriesService {
-  constructor(@InjectModel(Category) private readonly categoryModel: typeof Category) {}
+  constructor(
+    @InjectModel(Category) private readonly categoryModel: typeof Category,
+  ) {}
 
   findAll(): Promise<Category[]> {
     return this.categoryModel.findAll({ order: [['name', 'ASC']] });
