@@ -4,6 +4,8 @@ export const GAME_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
 export const GAME_LEVELS = ['EASY', 'MEDIUM', 'HARD'] as const;
 export type GameStatus = (typeof GAME_STATUSES)[number];
 export type GameLevel = (typeof GAME_LEVELS)[number];
+export const GAME_TIERS = ['A', 'B', 'C'] as const;
+export type GameTier = (typeof GAME_TIERS)[number];
 
 @Table({ tableName: 'games', underscored: true, timestamps: true })
 export class Game extends Model {
@@ -48,6 +50,9 @@ export class Game extends Model {
 
   @Column({ type: DataType.INTEGER, allowNull: false })
   declare play_duration_minutes: number;
+
+  @Column({ type: DataType.ENUM(...GAME_TIERS), allowNull: false })
+  declare subscription_tier: GameTier;
 
   declare createdAt: Date;
   declare updatedAt: Date;

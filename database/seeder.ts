@@ -38,15 +38,28 @@ async function main() {
   try {
     await sequelize.authenticate();
 
-    const seederName = process.argv[2];
+    const availableSeeders = await seeder.migrations(
+  sequelize.getQueryInterface(),
+);
 
+
+    console.log(
+      'Available seeders:',
+      availableSeeders.map((migration) => migration.name),
+    );
+
+    const seederName = process.argv[2];
+console.log('Requested seeder:', JSON.stringify(seederName));
+
+console.log(
+  'Exact match:',
+  availableSeeders.some((migration) => migration.name === seederName),
+);
     if (seederName) {
-      // تشغيل Seeder محدد
       await seeder.up({
         migrations: [seederName],
       });
     } else {
-      // تشغيل جميع Seeders
       await seeder.up({});
     }
   } finally {

@@ -9,7 +9,6 @@ import { MediaStorageService } from './media-storage.service.js';
 @Module({
   imports: [
     SequelizeModule.forFeature([Media]),
-    MediaStorageService,
     ServeStaticModule.forRoot({
       rootPath: resolve(process.env.UPLOADS_DIR ?? 'uploads'),
       serveRoot: '/uploads',

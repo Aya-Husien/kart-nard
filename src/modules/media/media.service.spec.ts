@@ -10,7 +10,7 @@ const one = (f = file(png), primaryIndex?: number) => ({ ownerType: 'GAME' as co
 
 describe('MediaService', () => {
   const tx = { id: 'tx' };
-  const model = { create: vi.fn(), update: vi.fn(), findOne: vi.fn() };
+  const model = { create: vi.fn(), update: vi.fn(), findOne: vi.fn() , findAll: vi.fn()};
   const sequelize = { transaction: vi.fn() };
   const storage = { save: vi.fn(), delete: vi.fn() };
   let service: MediaService;
@@ -108,4 +108,50 @@ describe('MediaService', () => {
     expect(destroy).toHaveBeenCalled();
     expect(storage.delete).toHaveBeenCalledWith('game/u.png');
   });
+    describe('findByOwners', () => {
+    it('returns an empty map without querying when ids are empty', async () => {
+      const out = await service.findByOwners('GAME', []);
+      expect(out.size).toBe(0);
+      expect(model.findAll).not.toHaveBeenCalled();
+    });
+
+    it('groups rows by owner_id keeping the returned order', async () => {
+      model.findAll.mockResolvedValue([
+        { id: 5, owner_id: 1, is_primary: true },
+        { id: 2, owner_id: 1, is_primary: false },
+        { id: 9, owner_id: 2, is_primary: true },
+      ]);
+      const out = await service.findByOwners('GAME', [1, 2]);
+      expect(out.get(1)?.map((m) => m.id)).toEqual([5, 2]);
+      expect(out.get(2)?.map((m) => m.id)).toEqual([9]);
+      expect(out.get(3)).toBeUndefined();
+    });
+
+    it('queries once, primary first, without is_primary filter by default', async () => {
+      model.findAll.mockResolvedValue([]);
+      await service.findByOwners('GAME', [1, 2]);
+      expect(model.findAll).toHaveBeenCalledTimes(1);
+      const arg = model.findAll.mock.calls[0][0];
+      expect(arg.where).toEqual({ owner_type: 'GAME', owner_id: [1, 2] });
+      expect(arg.order).toEqual([['is_primary', 'DESC'], ['id', 'ASC']]);
+    });
+
+    it('adds the is_primary filter with primaryOnly', async () => {
+      model.findAll.mockResolvedValue([]);
+      await service.findByOwners('GAME', [1], { primaryOnly: true });
+      expect(model.findAll.mock.calls[0][0].where).toEqual({
+        owner_type: 'GAME',
+        owner_id: [1],
+        is_primary: true,
+      });
+    });
+
+    it('rejects unsupported owner types before querying', async () => {
+      await expect(service.findByOwners('USER' as never, [1])).rejects.toMatchObject({
+        response: { code: 'INVALID_OWNER_TYPE' },
+      });
+      expect(model.findAll).not.toHaveBeenCalled();
+    });
+  });
 });
+

@@ -138,4 +138,32 @@ export class MediaService {
     await row.destroy();
     await this.storage.delete(row.media_url).catch((e) => this.logger.error(`Orphan file left: ${row.media_url}`, e?.stack));
   }
+  
+async findByOwners(
+  ownerType: MediaOwnerType,
+  ownerIds: number[],
+  options: { primaryOnly?: boolean } = {},
+): Promise<Map<number, Media[]>> {
+  if (!MEDIA_OWNER_TYPES.includes(ownerType)) {
+    throw new BadRequestException({ code: 'INVALID_OWNER_TYPE', message: `Unsupported owner type: ${ownerType}` });
+  }
+  const grouped = new Map<number, Media[]>();
+  if (ownerIds.length === 0) return grouped;
+
+  const rows = await this.mediaModel.findAll({
+    where: {
+      owner_type: ownerType,
+      owner_id: ownerIds, 
+      ...(options.primaryOnly ? { is_primary: true } : {}),
+    },
+    order: [['is_primary', 'DESC'], ['id', 'ASC']],
+  });
+
+  for (const row of rows) {
+    const list = grouped.get(row.owner_id);
+    if (list) list.push(row);
+    else grouped.set(row.owner_id, [row]);
+  }
+  return grouped;
+}
 }
