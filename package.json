@@ -25,7 +25,9 @@
     "migration:run": "npm run sequelize -- db:migrate",
     "migration:revert": "npm run sequelize -- db:migrate:undo",
     "migration:status": "npm run sequelize -- db:migrate:status",
-    "lint:check": "eslint \"{src,test}/**/*.ts\" --max-warnings=0"
+    "lint:check": "eslint \"{src,test}/**/*.ts\" --max-warnings=0",
+    "seed": "node --import tsx database/seeder.ts",
+    "seed:categories": "npm run seed -- categories.seeder.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
