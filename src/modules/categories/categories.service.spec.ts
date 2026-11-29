@@ -17,7 +17,10 @@ describe('CategoriesService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     const mod = await Test.createTestingModule({
-      providers: [CategoriesService, { provide: getModelToken(Category), useValue: model }],
+      providers: [
+        CategoriesService,
+        { provide: getModelToken(Category), useValue: model },
+      ],
     }).compile();
     service = mod.get(CategoriesService);
   });
@@ -42,7 +45,9 @@ describe('CategoriesService', () => {
 
   it('update throws 404 when missing', async () => {
     model.findByPk.mockResolvedValue(null);
-    await expect(service.update(9, { name: 'B' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.update(9, { name: 'B' })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('remove resolves when a row was deleted', async () => {

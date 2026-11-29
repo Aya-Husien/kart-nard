@@ -1,7 +1,18 @@
-import { Table, Column, Model, DataType, ForeignKey } from 'sequelize-typescript';
+import {
+  Table,
+  Column,
+  Model,
+  DataType,
+  ForeignKey,
+} from 'sequelize-typescript';
 import { User } from '../../users/models/user.model.js';
 
-@Table({ tableName: 'verification_codes', timestamps: true, createdAt: 'created_at', updatedAt: false })
+@Table({
+  tableName: 'verification_codes',
+  timestamps: true,
+  createdAt: 'created_at',
+  updatedAt: false,
+})
 export class VerificationCode extends Model {
   @Column({ type: DataType.INTEGER, primaryKey: true, autoIncrement: true })
   declare id: number;
@@ -13,7 +24,10 @@ export class VerificationCode extends Model {
   @Column({ type: DataType.STRING(255), allowNull: false })
   declare code_hash: string;
 
-  @Column({ type: DataType.ENUM('EMAIL_VERIFICATION', 'PASSWORD_RESET'), allowNull: false })
+  @Column({
+    type: DataType.ENUM('EMAIL_VERIFICATION', 'PASSWORD_RESET'),
+    allowNull: false,
+  })
   declare type: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET';
 
   @Column({ type: DataType.DATE, allowNull: false })

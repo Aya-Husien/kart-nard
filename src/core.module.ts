@@ -24,4 +24,4 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
     }),
   ],
 })
-export class CoreModule { }
+export class CoreModule {}
