@@ -51,7 +51,7 @@ export class AdminOrdersController {
   }
 
   @Patch(':orderId/items/:itemId/status')
-  @ApiOperation({ summary: 'Advance order item status' })
+  @ApiOperation({ summary: 'Update item status; DELIVERING means physical dispatch, DELIVERED means actual receipt' })
   @ApiOkResponse({ type: ApiResponseDto })
   @ApiNotFoundResponse({ type: ApiResponseDto })
   @ApiConflictResponse({ type: ApiResponseDto })
