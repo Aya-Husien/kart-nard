@@ -32,6 +32,8 @@ export class OrderPricingService {
         item_type: dto.order_type,
         unit_price: decimal(price),
         rental_duration: duration,
+        requested_start_date: isRental ? input.requested_start_date! : null,
+        requested_end_date: isRental ? input.requested_end_date! : null,
         subtotal: decimal(subtotal),
         status: OrderItemStatus.PENDING,
       };

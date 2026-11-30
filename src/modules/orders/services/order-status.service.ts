@@ -73,6 +73,20 @@ export class OrderStatusService {
           );
         }
 
+        // DELIVERING represents a physical dispatch, not just a label. Releasing this
+        // allocation requires a dedicated warehouse-return flow (not implemented here).
+        if (item.status === OrderItemStatus.DELIVERING && willBePending) {
+          throw new ConflictException('Cannot reverse a dispatched item without a confirmed warehouse return');
+        }
+
+        // A rental cannot complete without a prior physical handover.
+        if (wasPending && status === OrderItemStatus.COMPLETED && item.item_type === OrderType.RENTAL) {
+          throw new ConflictException('Rental must be delivered and returned before completion');
+        }
+        if (status === OrderItemStatus.DELIVERING) {
+          await this.inventory.validateDispatch(item, transaction);
+        }
+
         // Delivery operations must run even when skipping statuses.
         if (wasPending && !willBePending) {
           await this.inventory.deliver(item, transaction);

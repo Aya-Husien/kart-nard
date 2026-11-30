@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
-import { Op, QueryTypes, Transaction, fn, col } from 'sequelize';
+import { QueryTypes, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { OrderItem } from '../../order-items/models/order-item.model.js';
 import type { OrderItemStatus } from '../../order-items/enums/order-item-status.enum.js';
 import { Order } from '../models/order.model.js';
 import type { OrderQueryDto } from '../dto/order-query.dto.js';
-import { pendingStatuses } from '../order-policy.js';
+import { AVAILABILITY_SQL } from './availability.sql.js';
 import type {
   GameRow,
+  AvailabilityRequest,
+  AvailabilityRow,
   InventoryRow,
   CouponRow,
   UserCouponRow,
@@ -60,31 +62,18 @@ export class OrdersRepository {
     return game;
   }
 
-  async getReservedQuantities(ids: number[], transaction: Transaction) {
-    const rows = (await this.items.findAll({
-      attributes: [
-        'game_id',
-        [fn('SUM', col('quantity')), 'reserved_quantity'],
-      ],
-      where: {
-        game_id: { [Op.in]: ids },
-        status: { [Op.in]: pendingStatuses },
-      },
-      group: ['game_id'],
-      raw: true,
+  async getPeakReservations(
+    requests: AvailabilityRequest[],
+    today: string,
+    transaction: Transaction,
+  ): Promise<Map<number, AvailabilityRow>> {
+    if (!requests.length) return new Map();
+    const rows = await this.select<AvailabilityRow>(
+      AVAILABILITY_SQL,
+      { requests: JSON.stringify(requests), today },
       transaction,
-    })) as unknown as { game_id: number; reserved_quantity: string | number }[];
-    return new Map(
-      rows.map((row) => [row.game_id, Number(row.reserved_quantity)]),
     );
-  }
-
-  async getReservedQuantity(id: number, transaction: Transaction) {
-    const total = await this.items.sum('quantity', {
-      where: { game_id: id, status: { [Op.in]: pendingStatuses } },
-      transaction,
-    });
-    return Number(total || 0);
+    return new Map(rows.map((row) => [row.game_id, row]));
   }
 
   async eligibleGameIds(
