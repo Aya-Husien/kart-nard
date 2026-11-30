@@ -1,5 +1,4 @@
-
-import { Op, type QueryInterface } from 'sequelize';
+import { Op, QueryTypes, type QueryInterface } from 'sequelize';
 
 const categories = [
   {
@@ -42,17 +41,22 @@ export async function up({
   context: QueryInterface;
 }) {
   await context.sequelize.transaction(async (transaction) => {
-    await context.bulkDelete(
-      'categories',
-      {},
-      { transaction },
+    // Insert only the categories that are missing. Deleting and re-inserting
+    // would fail once games reference them (games.category_id is RESTRICT).
+    const existing = await context.sequelize.query<{ name: string }>(
+      'SELECT name FROM categories',
+      { type: QueryTypes.SELECT, transaction },
+    );
+    const existingNames = new Set(existing.map((category) => category.name));
+    const missing = categories.filter(
+      (category) => !existingNames.has(category.name),
     );
 
-    await context.bulkInsert(
-      'categories',
-      categories,
-      { transaction },
-    );
+    if (missing.length > 0) {
+      await context.bulkInsert('categories', missing, { transaction });
+    }
+
+    console.log(`Categories seeder: inserted ${missing.length} categories.`);
   });
 }
 

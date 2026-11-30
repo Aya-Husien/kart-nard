@@ -1,9 +1,0 @@
-[
-  "categories.seeder.ts",
-  "roles.seeder.ts",
-  "customers.seeder.ts",
-  "games.seeder.ts",
-  "reviews.seeder.ts",
-  "media.seeder.ts",
-  "cafes.seeder.ts"
-]
