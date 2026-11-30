@@ -1,4 +1,3 @@
-import type { CreateOrderDto } from '../dto/create-order.dto.js';
 import type { Order, AddressSnapshot } from '../models/order.model.js';
 import type { OrderItem } from '../../order-items/models/order-item.model.js';
 import { OrderType } from '../enums/order-type.enum.js';
@@ -48,7 +47,11 @@ export function itemData(
     quantity: item.quantity,
     item_type: item.item_type,
     unit_price: Number(item.unit_price),
-    ...(isRental ? { rental_duration: item.rental_duration } : {}),
+    ...(isRental ? {
+      requested_start_date: item.requested_start_date,
+      requested_end_date: item.requested_end_date,
+      rental_duration: item.rental_duration,
+    } : {}),
     subtotal: Number(item.subtotal),
     status: item.status,
     ...(isRental ? { rental } : {}),
