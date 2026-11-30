@@ -1,0 +1,106 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NotFoundException } from '@nestjs/common';
+import { CafesService } from './cafes.service.js';
+
+// Only the URL builder is mocked (it reads env); the real DTO factories run.
+vi.mock('../media/media-url.js', () => ({
+  toPublicUrl: (p: string) => `http://cdn/${p}`,
+}));
+
+const cafe = (over: Record<string, unknown> = {}) => ({
+  id: 1, name: 'Cafe A', description: 'desc',
+  opens_at: '09:00:00', closes_at: '23:30:00',
+  address: 'Street 1', phone: '+963900000000', status: 'ACTIVE', ...over,
+});
+const game = (id: number, over: Record<string, unknown> = {}) => ({
+  id, name: `G${id}`, description: 'd', category_id: 1,
+  purchase_price: '20.00', rental_price_per_day: '2.00',
+  stock_quantity: 5, rented_quantity: 2, status: 'ACTIVE',
+  min_age: 8, level_game: 'EASY', subscription_tier: 'A',
+  min_players: 2, max_players: 4, play_duration_minutes: 30, ...over,
+});
+const media = (id: number, path: string, isPrimary = false) => ({
+  id, media_url: path, media_type: 'IMAGE', is_primary: isPrimary,
+});
+
+describe('CafesService', () => {
+  let cafeModel: { findAll: any; findByPk: any };
+  let cafeGameModel: { findAll: any };
+  let gameModel: { findAll: any };
+  let mediaService: { findByOwners: any };
+  let service: CafesService;
+
+  beforeEach(() => {
+    cafeModel = { findAll: vi.fn(), findByPk: vi.fn() };
+    cafeGameModel = { findAll: vi.fn() };
+    gameModel = { findAll: vi.fn() };
+    mediaService = { findByOwners: vi.fn() };
+    service = new CafesService(cafeModel as any, cafeGameModel as any, gameModel as any, mediaService as any);
+  });
+
+  describe('findAll', () => {
+    it('returns [] and skips the media query when there are no cafes', async () => {
+      cafeModel.findAll.mockResolvedValue([]);
+      expect(await service.findAll()).toEqual([]);
+      expect(mediaService.findByOwners).not.toHaveBeenCalled();
+    });
+
+    it('queries ACTIVE cafes only, maps primary image, trims time, ONE media query (no N+1)', async () => {
+      cafeModel.findAll.mockResolvedValue([cafe({ id: 2 }), cafe({ id: 1 })]);
+      mediaService.findByOwners.mockResolvedValue(new Map([[2, [media(10, 'cafe/2/a.jpg', true)]]]));
+
+      const res = await service.findAll();
+
+      expect(cafeModel.findAll).toHaveBeenCalledWith({ where: { status: 'ACTIVE' }, order: [['id', 'DESC']] });
+      expect(mediaService.findByOwners).toHaveBeenCalledTimes(1);
+      expect(mediaService.findByOwners).toHaveBeenCalledWith('CAFE', [2, 1], { primaryOnly: true });
+      expect(res[0]).toMatchObject({ id: 2, opens_at: '09:00', closes_at: '23:30', primary_image_url: 'http://cdn/cafe/2/a.jpg' });
+      expect(res[1]).toMatchObject({ id: 1, primary_image_url: null });
+    });
+  });
+
+  describe('findOne', () => {
+    it('throws 404 when the cafe does not exist and runs no other query', async () => {
+      cafeModel.findByPk.mockResolvedValue(null);
+      await expect(service.findOne(99)).rejects.toBeInstanceOf(NotFoundException);
+      expect(mediaService.findByOwners).not.toHaveBeenCalled();
+      expect(cafeGameModel.findAll).not.toHaveBeenCalled();
+    });
+
+    it('returns all cafe media (primary first) and games with primary image only', async () => {
+      cafeModel.findByPk.mockResolvedValue(cafe());
+      cafeGameModel.findAll.mockResolvedValue([{ game_id: 7 }, { game_id: 5 }]);
+      gameModel.findAll.mockResolvedValue([game(7), game(5, { status: 'INACTIVE' })]);
+      mediaService.findByOwners.mockImplementation(async (type: string) =>
+        type === 'CAFE'
+          ? new Map([[1, [media(1, 'cafe/1/p.jpg', true), media(2, 'cafe/1/b.jpg')]]])
+          : new Map([[7, [media(30, 'game/7/p.jpg', true)]]]),
+      );
+
+      const res = await service.findOne(1);
+
+      expect(res.media).toEqual([
+        { id: 1, url: 'http://cdn/cafe/1/p.jpg', media_type: 'IMAGE', is_primary: true },
+        { id: 2, url: 'http://cdn/cafe/1/b.jpg', media_type: 'IMAGE', is_primary: false },
+      ]);
+      expect(res.games.map((g) => g.id)).toEqual([7, 5]);
+      expect(res.games[0]).toMatchObject({ primary_image_url: 'http://cdn/game/7/p.jpg', available_quantity: 3 });
+      expect(res.games[0]).not.toHaveProperty('stock_quantity');
+      expect(res.games[1]).toMatchObject({ status: 'INACTIVE', primary_image_url: null });
+      expect(mediaService.findByOwners).toHaveBeenCalledWith('GAME', [7, 5], { primaryOnly: true });
+    });
+
+    it('cafe without games: skips game and game-media queries, still returns media', async () => {
+      cafeModel.findByPk.mockResolvedValue(cafe({ status: 'INACTIVE' }));
+      cafeGameModel.findAll.mockResolvedValue([]);
+      mediaService.findByOwners.mockResolvedValue(new Map());
+
+      const res = await service.findOne(1);
+
+      expect(res.games).toEqual([]);
+      expect(res.status).toBe('INACTIVE');
+      expect(gameModel.findAll).not.toHaveBeenCalled();
+      expect(mediaService.findByOwners).toHaveBeenCalledTimes(1);
+    });
+  });
+});
