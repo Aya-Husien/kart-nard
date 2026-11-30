@@ -1,11 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateGameDto } from './dto/create-game.dto.js';
 import { UpdateGameDto } from './dto/update-game.dto.js';
-import { QueryTypes, Sequelize } from 'sequelize';
-import { GameRatingStats, ReviewsService } from '../modules/reviews/reviews.service.js';
-import { InjectConnection, InjectModel } from '@nestjs/sequelize';
+import { Op, Sequelize, type WhereOptions } from 'sequelize';
+import { ReviewsService } from '../modules/reviews/reviews.service.js';
+import { InjectModel } from '@nestjs/sequelize';
 import { TopRatedGameDto } from '../modules/reviews/top-rated-game.dto.js';
-import { TOP_RATED_LIMIT, TOP_RATED_MIN_REVIEWS_EXCLUSIVE } from './games.constants.js';
+import { GAMES_PAGE_SIZE, TOP_RATED_LIMIT, TOP_RATED_MIN_REVIEWS_EXCLUSIVE } from './games.constants.js';
+import type { Media } from '../modules/media/media.model.js';
+import { GameQueryDto } from './dto/game-query.dto.js';
+import { GamePageDto } from './dto/game-page.dto.js';
+import { GameListItemDto } from './dto/game-list-item.dto.js';
+import { decodeCursor, encodeCursor, filtersHash } from './games-cursor.js';
+import { PG_TRANSLATE_FROM, PG_TRANSLATE_TO, containsPattern, searchTerms } from './arabic-search.js';
 import { MediaService } from '../modules/media/media.service.js';
 import { Game } from './game.model.js';
 import { GameDetailDto } from './dto/game-detailes.dto.js';
@@ -22,8 +28,72 @@ export class GamesService {
     return 'This action adds a new game';
   }
 
-  findAll() {
-    return `This action returns all games`;
+  /**
+   * One page of games, newest first, filtered by the query. Every game is listed,
+   * INACTIVE included, unless `available=true`. Two queries: games, then primary images.
+   */
+  async findAll(query: GameQueryDto): Promise<GamePageDto> {
+    const { cursor, ...filters } = query;
+    if (filters.min_price !== undefined && filters.max_price !== undefined && filters.min_price > filters.max_price) {
+      throw new BadRequestException({ code: 'INVALID_PRICE_RANGE', message: 'min_price must not be greater than max_price' });
+    }
+
+    const hash = filtersHash(filters);
+    const and: WhereOptions<Game>[] = this.filterConditions(filters);
+    if (cursor) and.push({ id: { [Op.lt]: decodeCursor(cursor, hash) } });
+
+    const rows = await this.gameModel.findAll({
+      where: { [Op.and]: and },
+      order: [['id', 'DESC']],
+      limit: GAMES_PAGE_SIZE + 1, // the extra row only tells us whether a next page exists
+    });
+
+    const has_more = rows.length > GAMES_PAGE_SIZE;
+    const games = has_more ? rows.slice(0, GAMES_PAGE_SIZE) : rows;
+    const primaries = games.length
+      ? await this.media.findByOwners('GAME', games.map((g) => g.id), { primaryOnly: true })
+      : new Map<number, Media[]>();
+
+    return {
+      items: games.map((g) => GameListItemDto.of(g, primaries.get(g.id)?.[0])),
+      next_cursor: has_more ? encodeCursor(games[games.length - 1].id, hash) : null,
+      has_more,
+    };
+  }
+
+  private filterConditions(f: Omit<GameQueryDto, 'cursor'>): WhereOptions<Game>[] {
+    const and: WhereOptions<Game>[] = [];
+    if (f.category_id !== undefined) and.push({ category_id: f.category_id });
+    if (f.level_game !== undefined) and.push({ level_game: f.level_game });
+    if (f.age !== undefined) and.push({ min_age: { [Op.lte]: f.age } });
+    if (f.players !== undefined) {
+      and.push({ min_players: { [Op.lte]: f.players } }, { max_players: { [Op.gte]: f.players } });
+    }
+    if (f.min_price !== undefined) and.push({ rental_price_per_day: { [Op.gte]: f.min_price } });
+    if (f.max_price !== undefined) and.push({ rental_price_per_day: { [Op.lte]: f.max_price } });
+    if (f.max_duration !== undefined) and.push({ play_duration_minutes: { [Op.lte]: f.max_duration } });
+    if (f.available) {
+      and.push({ status: 'ACTIVE' }, Sequelize.where(Sequelize.col('stock_quantity'), Op.gt, Sequelize.col('rented_quantity')));
+    }
+    for (const term of searchTerms(f.q)) and.push(this.termMatches(term));
+    return and;
+  }
+
+  /** The word appears (after Arabic normalisation) in the name, description or category name. */
+  private termMatches(term: string): WhereOptions<Game> {
+    const pattern = containsPattern(term);
+    const folded = (col: string) => Sequelize.fn('translate', Sequelize.col(col), PG_TRANSLATE_FROM, PG_TRANSLATE_TO);
+    const esc = (v: string) => this.gameModel.sequelize!.escape(v);
+    const categoryIds = Sequelize.literal(
+      `(SELECT id FROM categories WHERE translate(name, ${esc(PG_TRANSLATE_FROM)}, ${esc(PG_TRANSLATE_TO)}) ILIKE ${esc(pattern)})`,
+    );
+    return {
+      [Op.or]: [
+        Sequelize.where(folded('Game.name'), Op.iLike, pattern),
+        Sequelize.where(folded('Game.description'), Op.iLike, pattern),
+        { category_id: { [Op.in]: categoryIds } },
+      ],
+    };
   }
 
  async findOne(id: number): Promise<GameDetailDto> {

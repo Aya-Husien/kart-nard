@@ -36,9 +36,6 @@ export class GameListItemDto {
   @ApiProperty({ enum: ['EASY', 'MEDIUM', 'HARD'] })
   level_game!: Game['level_game'];
 
-  @ApiProperty({ enum: ['A', 'B', 'C'] })
-  subscription_tier!: Game['subscription_tier'];
-
   @ApiProperty()
   min_players!: number;
 
@@ -66,7 +63,6 @@ export class GameListItemDto {
     status: game.status, // ← هاد يلي ناقص
     min_age: game.min_age,
     level_game: game.level_game,
-    subscription_tier: game.subscription_tier,
     min_players: game.min_players,
     max_players: game.max_players,
     play_duration_minutes: game.play_duration_minutes,

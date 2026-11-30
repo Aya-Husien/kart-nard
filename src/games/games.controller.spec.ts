@@ -1,20 +1,13 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { describe, it, expect, vi } from 'vitest';
 import { GamesController } from './games.controller.js';
-import { GamesService } from './games.service.js';
 
 describe('GamesController', () => {
-  let controller: GamesController;
+  it('passes the query straight to the service', async () => {
+    const page = { items: [], next_cursor: null, has_more: false };
+    const service = { findAll: vi.fn().mockResolvedValue(page) };
+    const controller = new GamesController(service as any);
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [GamesController],
-      providers: [GamesService],
-    }).compile();
-
-    controller = module.get<GamesController>(GamesController);
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+    expect(await controller.findAll({ q: 'شطرنج' })).toBe(page);
+    expect(service.findAll).toHaveBeenCalledWith({ q: 'شطرنج' });
   });
 });
