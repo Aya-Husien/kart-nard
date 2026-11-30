@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query } from '@nestjs/common';
+import { GameQueryDto } from './dto/game-query.dto.js';
+import { GamePageDto } from './dto/game-page.dto.js';
 import { GamesService } from './games.service.js';
 import { CreateGameDto } from './dto/create-game.dto.js';
 import { UpdateGameDto } from './dto/update-game.dto.js';
@@ -25,8 +27,12 @@ findTopRated(): Promise<TopRatedGameDto[]> {
   }
 
   @Get()
-  findAll() {
-    return this.gamesService.findAll();
+  @ApiOperation({
+    summary: 'List games newest first, 10 per page (cursor pagination), with optional filters and Arabic-aware search',
+  })
+  @ApiOkResponse({ type: GamePageDto })
+  findAll(@Query() query: GameQueryDto): Promise<GamePageDto> {
+    return this.gamesService.findAll(query);
   }
 
  @Get(':id')

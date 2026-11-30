@@ -34,7 +34,7 @@ const cafes = [
     address: 'دمشق - المزة',
     phone: '0991000001',
     status: 'ACTIVE',
-    gameNames: ['Catan', 'Risk', 'Chess'],
+    gameNames: ['كاتان', 'ريسك', 'شطرنج'],
   },
   {
     name: 'بيت الألعاب',
@@ -44,7 +44,7 @@ const cafes = [
     address: 'دمشق - أبو رمانة',
     phone: '0991000002',
     status: 'ACTIVE',
-    gameNames: ['UNO', 'Exploding Kittens', 'Jenga'],
+    gameNames: ['أونو', 'القطط المتفجرة', 'جنغا'],
   },
   {
     name: 'ركن المرح',
@@ -54,7 +54,7 @@ const cafes = [
     address: 'دمشق - الشعلان',
     phone: '0991000003',
     status: 'ACTIVE',
-    gameNames: ['Twister', 'Guess Who?', 'Memory Cards'],
+    gameNames: ['تويستر', 'خمّن من؟', 'بطاقات الذاكرة'],
   },
   {
     name: 'استراحة الأذكياء',
@@ -64,7 +64,7 @@ const cafes = [
     address: 'دمشق - كفرسوسة',
     phone: '0991000004',
     status: 'ACTIVE',
-    gameNames: ['Rubik Cube', 'Sudoku Challenge', 'Mastermind'],
+    gameNames: ['مكعب روبيك', 'تحدي سودوكو', 'العقل المدبر'],
   },
   {
     name: 'مقهى الحكايات',
@@ -74,7 +74,7 @@ const cafes = [
     address: 'دمشق - المالكي',
     phone: '0991000005',
     status: 'ACTIVE',
-    gameNames: ['Dixit', 'Codenames', 'Taboo'],
+    gameNames: ['ديكسيت', 'الأسماء الحركية', 'تابو'],
   },
   {
     name: 'لمة وألعاب',
@@ -84,7 +84,7 @@ const cafes = [
     address: 'دمشق - جرمانا',
     phone: '0991000006',
     status: 'ACTIVE',
-    gameNames: ['Monopoly', 'Ludo', 'Dominoes'],
+    gameNames: ['مونوبولي', 'لودو', 'دومينو'],
   },
   {
     name: 'مقهى التحدي',
@@ -94,7 +94,7 @@ const cafes = [
     address: 'دمشق - ركن الدين',
     phone: '0991000007',
     status: 'ACTIVE',
-    gameNames: ['Trivial Pursuit', 'Sequence', 'Connect 4'],
+    gameNames: ['تريفيال بيرسوت', 'سيكوينس', 'أربعة في صف'],
   },
   {
     name: 'عالم المغامرات',
@@ -104,7 +104,7 @@ const cafes = [
     address: 'دمشق - الميدان',
     phone: '0991000008',
     status: 'ACTIVE',
-    gameNames: ['Pandemic', 'Forbidden Island', 'The Mind'],
+    gameNames: ['الوباء', 'الجزيرة المحرمة', 'العقل'],
   },
   {
     name: 'مقهى المحطات',
@@ -114,7 +114,7 @@ const cafes = [
     address: 'دمشق - مشروع دمر',
     phone: '0991000009',
     status: 'INACTIVE',
-    gameNames: ['Ticket to Ride', 'The Game of Life', 'Backgammon'],
+    gameNames: ['تذكرة القطار', 'لعبة الحياة', 'طاولة الزهر'],
   },
   {
     name: 'فسحة ألوان',
@@ -124,7 +124,7 @@ const cafes = [
     address: 'دمشق - باب توما',
     phone: '0991000010',
     status: 'ACTIVE',
-    gameNames: ['Scrabble', 'Playing Cards', 'Rush Hour'],
+    gameNames: ['سكرابل', 'ورق الشدة', 'ساعة الذروة'],
   },
 ] as const;
 

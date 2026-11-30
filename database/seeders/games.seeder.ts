@@ -4,7 +4,8 @@ import { type QueryInterface, QueryTypes } from 'sequelize';
 const games = [
   // Strategy
   {
-    name: 'Monopoly',
+    name: 'مونوبولي',
+    legacy_name: 'Monopoly',
     description: 'لعبة اقتصادية تعتمد على شراء العقارات وتطويرها وإدارة الأموال بهدف إفلاس المنافسين.',
     category: 'استراتيجية',
     purchase_price: '35.00',
@@ -20,7 +21,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Catan',
+    name: 'كاتان',
+    legacy_name: 'Catan',
     description: 'لعبة استراتيجية لبناء المستوطنات وجمع الموارد والتبادل التجاري مع اللاعبين.',
     category: 'استراتيجية',
     purchase_price: '42.00',
@@ -36,7 +38,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'Risk',
+    name: 'ريسك',
+    legacy_name: 'Risk',
     description: 'لعبة حربية استراتيجية تعتمد على السيطرة على المناطق والتخطيط للهجمات والدفاع.',
     category: 'استراتيجية',
     purchase_price: '38.00',
@@ -52,7 +55,8 @@ const games = [
     subscription_tier: 'C',
   },
   {
-    name: 'Ticket to Ride',
+    name: 'تذكرة القطار',
+    legacy_name: 'Ticket to Ride',
     description: 'لعبة تخطيط تعتمد على بناء خطوط السكك الحديدية وربط المدن وتحقيق الأهداف.',
     category: 'استراتيجية',
     purchase_price: '40.00',
@@ -70,7 +74,8 @@ const games = [
 
   // Party
   {
-    name: 'UNO',
+    name: 'أونو',
+    legacy_name: 'UNO',
     description: 'لعبة ورق جماعية تعتمد على مطابقة الألوان والأرقام واستخدام البطاقات الخاصة.',
     category: 'حفلات ولمات',
     purchase_price: '8.50',
@@ -86,7 +91,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Exploding Kittens',
+    name: 'القطط المتفجرة',
+    legacy_name: 'Exploding Kittens',
     description: 'لعبة بطاقات مضحكة تعتمد على تجنب بطاقة القط المنفجر واستخدام بطاقات الحماية.',
     category: 'حفلات ولمات',
     purchase_price: '15.00',
@@ -102,7 +108,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Jenga',
+    name: 'جنغا',
+    legacy_name: 'Jenga',
     description: 'لعبة توازن تتطلب إزالة القطع الخشبية من البرج وإعادة وضعها دون إسقاطه.',
     category: 'حفلات ولمات',
     purchase_price: '12.00',
@@ -118,7 +125,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Twister',
+    name: 'تويستر',
+    legacy_name: 'Twister',
     description: 'لعبة حركة وتوازن يضع فيها اللاعبون أيديهم وأقدامهم على دوائر ملونة.',
     category: 'حفلات ولمات',
     purchase_price: '18.00',
@@ -136,7 +144,8 @@ const games = [
 
   // Puzzles
   {
-    name: 'Rubik Cube',
+    name: 'مكعب روبيك',
+    legacy_name: 'Rubik Cube',
     description: 'مكعب ألغاز ثلاثي الأبعاد يتطلب ترتيب الألوان على جميع الأوجه.',
     category: 'ألغاز',
     purchase_price: '7.00',
@@ -152,7 +161,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Sudoku Challenge',
+    name: 'تحدي سودوكو',
+    legacy_name: 'Sudoku Challenge',
     description: 'لعبة ألغاز رقمية تعتمد على ملء الشبكة بالأرقام دون تكرار في الصفوف والأعمدة.',
     category: 'ألغاز',
     purchase_price: '9.00',
@@ -168,7 +178,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'Mastermind',
+    name: 'العقل المدبر',
+    legacy_name: 'Mastermind',
     description: 'لعبة استنتاج تعتمد على اكتشاف تسلسل الألوان السري باستخدام التخمين والتحليل.',
     category: 'ألغاز',
     purchase_price: '14.00',
@@ -184,7 +195,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'Rush Hour',
+    name: 'ساعة الذروة',
+    legacy_name: 'Rush Hour',
     description: 'لعبة ألغاز لتحريك السيارات وإيجاد الطريق المناسب لإخراج السيارة الحمراء.',
     category: 'ألغاز',
     purchase_price: '16.00',
@@ -202,7 +214,8 @@ const games = [
 
   // Kids
   {
-    name: 'Guess Who?',
+    name: 'خمّن من؟',
+    legacy_name: 'Guess Who?',
     description: 'لعبة تخمين الشخصيات باستخدام الأسئلة التي تكون إجابتها نعم أو لا.',
     category: 'أطفال',
     purchase_price: '20.00',
@@ -218,7 +231,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Connect 4',
+    name: 'أربعة في صف',
+    legacy_name: 'Connect 4',
     description: 'لعبة تنافسية تعتمد على وضع الأقراص ومحاولة تكوين أربعة أقراص متصلة.',
     category: 'أطفال',
     purchase_price: '13.00',
@@ -234,7 +248,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Memory Cards',
+    name: 'بطاقات الذاكرة',
+    legacy_name: 'Memory Cards',
     description: 'لعبة بطاقات لتدريب الذاكرة من خلال العثور على الأزواج المتطابقة.',
     category: 'أطفال',
     purchase_price: '8.00',
@@ -250,7 +265,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Ludo',
+    name: 'لودو',
+    legacy_name: 'Ludo',
     description: 'لعبة الطاولة العائلية التي تعتمد على النرد وتحريك القطع للوصول إلى خط النهاية.',
     category: 'أطفال',
     purchase_price: '10.00',
@@ -268,7 +284,8 @@ const games = [
 
   // Classics
   {
-    name: 'Chess',
+    name: 'شطرنج',
+    legacy_name: 'Chess',
     description: 'لعبة شطرنج استراتيجية تعتمد على التخطيط والتكتيك ومحاولة تحقيق كش ملك.',
     category: 'كلاسيكيات',
     purchase_price: '22.00',
@@ -284,7 +301,8 @@ const games = [
     subscription_tier: 'C',
   },
   {
-    name: 'Backgammon',
+    name: 'طاولة الزهر',
+    legacy_name: 'Backgammon',
     description: 'لعبة الطاولة التقليدية التي تعتمد على النرد وتحريك الأحجار وإخراجها.',
     category: 'كلاسيكيات',
     purchase_price: '17.00',
@@ -300,7 +318,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'Dominoes',
+    name: 'دومينو',
+    legacy_name: 'Dominoes',
     description: 'لعبة قطع الدومينو التي تعتمد على مطابقة الأرقام وبناء سلسلة من القطع.',
     category: 'كلاسيكيات',
     purchase_price: '9.50',
@@ -316,7 +335,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-    name: 'Playing Cards',
+    name: 'ورق الشدة',
+    legacy_name: 'Playing Cards',
     description: 'مجموعة أوراق لعب كلاسيكية مناسبة للعديد من ألعاب الورق المعروفة.',
     category: 'كلاسيكيات',
     purchase_price: '5.00',
@@ -334,7 +354,8 @@ const games = [
 
   // Family
   {
-    name: 'Dixit',
+    name: 'ديكسيت',
+    legacy_name: 'Dixit',
     description: 'لعبة خيالية تعتمد على وصف الصور وتخمين البطاقة التي اختارها الراوي.',
     category: 'عائلية',
     purchase_price: '30.00',
@@ -350,7 +371,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'Sequence',
+    name: 'سيكوينس',
+    legacy_name: 'Sequence',
     description: 'لعبة لوحية تجمع بين أوراق اللعب وتكوين تسلسلات من الرموز على اللوحة.',
     category: 'عائلية',
     purchase_price: '25.00',
@@ -366,7 +388,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'The Game of Life',
+    name: 'لعبة الحياة',
+    legacy_name: 'The Game of Life',
     description: 'لعبة محاكاة للحياة تتضمن اتخاذ قرارات تتعلق بالعمل والتعليم والعائلة والمال.',
     category: 'عائلية',
     purchase_price: '28.00',
@@ -384,7 +407,8 @@ const games = [
 
   // Words and General Knowledge
   {
-    name: 'Scrabble',
+    name: 'سكرابل',
+    legacy_name: 'Scrabble',
     description: 'لعبة كلمات تعتمد على تكوين الكلمات باستخدام الأحرف وجمع النقاط.',
     category: 'كلمات وثقافة عامة',
     purchase_price: '24.00',
@@ -400,7 +424,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'Trivial Pursuit',
+    name: 'تريفيال بيرسوت',
+    legacy_name: 'Trivial Pursuit',
     description: 'لعبة معلومات عامة تتضمن أسئلة متنوعة في مجالات المعرفة المختلفة.',
     category: 'كلمات وثقافة عامة',
     purchase_price: '32.00',
@@ -416,7 +441,8 @@ const games = [
     subscription_tier: 'C',
   },
   {
-    name: 'Taboo',
+    name: 'تابو',
+    legacy_name: 'Taboo',
     description: 'لعبة وصف الكلمات دون استخدام مجموعة الكلمات الممنوعة الموجودة على البطاقة.',
     category: 'كلمات وثقافة عامة',
     purchase_price: '19.00',
@@ -434,7 +460,8 @@ const games = [
 
   // Cooperative
   {
-    name: 'Pandemic',
+    name: 'الوباء',
+    legacy_name: 'Pandemic',
     description: 'لعبة تعاونية يعمل فيها اللاعبون معاً لاكتشاف العلاجات وإيقاف انتشار الأمراض.',
     category: 'تعاونية',
     purchase_price: '39.00',
@@ -450,7 +477,8 @@ const games = [
     subscription_tier: 'C',
   },
   {
-    name: 'Forbidden Island',
+    name: 'الجزيرة المحرمة',
+    legacy_name: 'Forbidden Island',
     description: 'لعبة تعاونية لاستكشاف جزيرة تغرق وجمع الكنوز والهروب قبل غمرها.',
     category: 'تعاونية',
     purchase_price: '27.00',
@@ -466,7 +494,8 @@ const games = [
     subscription_tier: 'B',
   },
   {
-    name: 'The Mind',
+    name: 'العقل',
+    legacy_name: 'The Mind',
     description: 'لعبة بطاقات تعاونية تعتمد على التنسيق الصامت بين اللاعبين وترتيب الأرقام.',
     category: 'تعاونية',
     purchase_price: '14.00',
@@ -482,7 +511,8 @@ const games = [
     subscription_tier: 'A',
   },
   {
-  name: 'Codenames',
+  name: 'الأسماء الحركية',
+    legacy_name: 'Codenames',
   description: 'لعبة كلمات جماعية تعتمد على إعطاء تلميحات ذكية لمساعدة الفريق على اكتشاف الكلمات الصحيحة.',
   category: 'كلمات وثقافة عامة',
   purchase_price: '21.00',
@@ -546,9 +576,23 @@ export async function up({
 
     const now = new Date();
 
+    // Databases seeded before the names were translated still hold the English
+    // name. Rename those rows in place so their id (and the reviews, media and
+    // cafe links that point at it) stay the same instead of inserting duplicates.
+    let renamed = 0;
+    for (const game of games) {
+      if (existingNames.has(game.name) || !existingNames.has(game.legacy_name)) continue;
+      await context.sequelize.query(
+        'UPDATE games SET name = :name, updated_at = :now WHERE name = :legacy',
+        { replacements: { name: game.name, legacy: game.legacy_name, now }, transaction },
+      );
+      existingNames.add(game.name);
+      renamed++;
+    }
+
     const rows = games
       .filter((game) => !existingNames.has(game.name))
-      .map(({ category, ...game }) => ({
+      .map(({ category, legacy_name: _legacy, ...game }) => ({
         ...game,
         category_id: categoryIds.get(category)!,
         created_at: now,
@@ -559,7 +603,7 @@ export async function up({
       await context.bulkInsert('games', rows, { transaction });
     }
 
-    console.log(`Games seeder: inserted ${rows.length} games.`);
+    console.log(`Games seeder: renamed ${renamed} games to Arabic, inserted ${rows.length} games.`);
   });
 }
 
