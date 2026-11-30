@@ -2,12 +2,21 @@ import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
 /**
- * Opaque cursor for GET /games. It holds the id of the last game on the page
- * (the list is ordered newest first, id DESC) and a hash of the filters the page
- * was fetched with, so a cursor cannot be reused after the filters change.
+ * Where the previous page ended. `id` is always set. `duration` is set only when
+ * the list is sorted by play duration (the max_duration filter is used).
+ */
+export interface CursorPosition {
+  id: number;
+  duration?: number;
+}
+
+/**
+ * Opaque cursor for GET /games: the last game's position plus a hash of the
+ * filters the page was fetched with, so it cannot be reused after they change.
  */
 interface CursorPayload {
   id: number;
+  d?: number;
   f: string;
 }
 
@@ -17,6 +26,9 @@ const invalid = () =>
     message:
       'Cursor is invalid or does not match the current filters; restart from the first page',
   });
+
+const isPositiveInt = (v: unknown): v is number =>
+  Number.isSafeInteger(v) && (v as number) >= 1;
 
 /** Stable hash of the filter values; key order and undefined values do not matter. */
 export function filtersHash(filters: Record<string, unknown>): string {
@@ -29,21 +41,30 @@ export function filtersHash(filters: Record<string, unknown>): string {
     .slice(0, 16);
 }
 
-export function encodeCursor(id: number, hash: string): string {
-  const payload: CursorPayload = { id, f: hash };
+export function encodeCursor(position: CursorPosition, hash: string): string {
+  const payload: CursorPayload = { id: position.id, f: hash };
+  if (position.duration !== undefined) payload.d = position.duration;
   return Buffer.from(JSON.stringify(payload)).toString('base64url');
 }
 
-/** Returns the last id of the previous page, or throws 400 INVALID_CURSOR. */
-export function decodeCursor(cursor: string, expectedHash: string): number {
+/**
+ * Returns where the previous page ended, or throws 400 INVALID_CURSOR.
+ * `byDuration` says whether the current sort needs the duration in the cursor.
+ */
+export function decodeCursor(
+  cursor: string,
+  expectedHash: string,
+  byDuration: boolean,
+): CursorPosition {
   let payload: unknown;
   try {
     payload = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
   } catch {
     throw invalid();
   }
-  const { id, f } = (payload ?? {}) as Partial<CursorPayload>;
-  if (!Number.isSafeInteger(id) || (id as number) < 1 || f !== expectedHash)
-    throw invalid();
-  return id as number;
+  const { id, d, f } = (payload ?? {}) as Partial<CursorPayload>;
+  if (!isPositiveInt(id) || f !== expectedHash) throw invalid();
+  if (!byDuration) return { id };
+  if (!isPositiveInt(d)) throw invalid();
+  return { id, duration: d };
 }

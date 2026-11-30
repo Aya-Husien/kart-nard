@@ -10,7 +10,7 @@ import type { Media } from '../modules/media/media.model.js';
 import { GameQueryDto } from './dto/game-query.dto.js';
 import { GamePageDto } from './dto/game-page.dto.js';
 import { GameListItemDto } from './dto/game-list-item.dto.js';
-import { decodeCursor, encodeCursor, filtersHash } from './games-cursor.js';
+import { type CursorPosition, decodeCursor, encodeCursor, filtersHash } from './games-cursor.js';
 import { PG_TRANSLATE_FROM, PG_TRANSLATE_TO, containsPattern, searchTerms } from './arabic-search.js';
 import { MediaService } from '../modules/media/media.service.js';
 import { Game } from './game.model.js';
@@ -29,8 +29,12 @@ export class GamesService {
   }
 
   /**
-   * One page of games, newest first, filtered by the query. Every game is listed,
-   * INACTIVE included, unless `available=true`. Two queries: games, then primary images.
+   * One page of games filtered by the query. Every game is listed, INACTIVE included,
+   * unless `available=true`. Two queries: games, then primary images.
+   *
+   * Order: newest first (id DESC). With `max_duration`, games closest to the requested
+   * duration come first instead (play_duration_minutes DESC, then id DESC), so exact
+   * matches lead and shorter games follow.
    */
   async findAll(query: GameQueryDto): Promise<GamePageDto> {
     const { cursor, ...filters } = query;
@@ -38,13 +42,16 @@ export class GamesService {
       throw new BadRequestException({ code: 'INVALID_PRICE_RANGE', message: 'min_price must not be greater than max_price' });
     }
 
+    const byDuration = filters.max_duration !== undefined;
     const hash = filtersHash(filters);
     const and: WhereOptions<Game>[] = this.filterConditions(filters);
-    if (cursor) and.push({ id: { [Op.lt]: decodeCursor(cursor, hash) } });
+    if (cursor) and.push(this.afterCursor(decodeCursor(cursor, hash, byDuration)));
 
     const rows = await this.gameModel.findAll({
       where: { [Op.and]: and },
-      order: [['id', 'DESC']],
+      order: byDuration
+        ? [['play_duration_minutes', 'DESC'], ['id', 'DESC']]
+        : [['id', 'DESC']],
       limit: GAMES_PAGE_SIZE + 1, // the extra row only tells us whether a next page exists
     });
 
@@ -54,10 +61,25 @@ export class GamesService {
       ? await this.media.findByOwners('GAME', games.map((g) => g.id), { primaryOnly: true })
       : new Map<number, Media[]>();
 
+    const last = games[games.length - 1];
     return {
       items: games.map((g) => GameListItemDto.of(g, primaries.get(g.id)?.[0])),
-      next_cursor: has_more ? encodeCursor(games[games.length - 1].id, hash) : null,
+      next_cursor: has_more
+        ? encodeCursor(byDuration ? { id: last.id, duration: last.play_duration_minutes } : { id: last.id }, hash)
+        : null,
       has_more,
+    };
+  }
+
+  /** Rows that come after the cursor in the current sort order. */
+  private afterCursor({ id, duration }: CursorPosition): WhereOptions<Game> {
+    if (duration === undefined) return { id: { [Op.lt]: id } };
+    // (play_duration_minutes, id) < (duration, id) for a DESC, DESC sort.
+    return {
+      [Op.or]: [
+        { play_duration_minutes: { [Op.lt]: duration } },
+        { play_duration_minutes: duration, id: { [Op.lt]: id } },
+      ],
     };
   }
 
@@ -79,21 +101,10 @@ export class GamesService {
     return and;
   }
 
-  /** The word appears (after Arabic normalisation) in the name, description or category name. */
+  /** The word appears in the game name, after Arabic normalisation of both sides. */
   private termMatches(term: string): WhereOptions<Game> {
-    const pattern = containsPattern(term);
-    const folded = (col: string) => Sequelize.fn('translate', Sequelize.col(col), PG_TRANSLATE_FROM, PG_TRANSLATE_TO);
-    const esc = (v: string) => this.gameModel.sequelize!.escape(v);
-    const categoryIds = Sequelize.literal(
-      `(SELECT id FROM categories WHERE translate(name, ${esc(PG_TRANSLATE_FROM)}, ${esc(PG_TRANSLATE_TO)}) ILIKE ${esc(pattern)})`,
-    );
-    return {
-      [Op.or]: [
-        Sequelize.where(folded('Game.name'), Op.iLike, pattern),
-        Sequelize.where(folded('Game.description'), Op.iLike, pattern),
-        { category_id: { [Op.in]: categoryIds } },
-      ],
-    };
+    const foldedName = Sequelize.fn('translate', Sequelize.col('Game.name'), PG_TRANSLATE_FROM, PG_TRANSLATE_TO);
+    return Sequelize.where(foldedName, Op.iLike, containsPattern(term));
   }
 
  async findOne(id: number): Promise<GameDetailDto> {

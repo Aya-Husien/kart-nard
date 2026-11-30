@@ -17,7 +17,7 @@ import { GAME_LEVELS, type GameLevel } from '../game.model.js';
 export class GameQueryDto {
   @ApiPropertyOptional({
     description:
-      'Search words. Each word must appear in the game name, description or category name. ' +
+      'Search words. Each word must appear in the game name. ' +
       'Arabic letter variants (أ/إ/آ/ا, ة/ه, ى/ي), diacritics and Arabic digits are ignored.',
     maxLength: 100,
   })
@@ -85,7 +85,9 @@ export class GameQueryDto {
 
   @ApiPropertyOptional({
     type: Number,
-    description: 'Maximum play duration in minutes',
+    description:
+      'Maximum play duration in minutes. When set, results are sorted by duration: ' +
+      'games matching it exactly first, then shorter ones in descending order (ties: newest first).',
   })
   @IsOptional()
   @Type(() => Number)

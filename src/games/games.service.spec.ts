@@ -58,7 +58,7 @@ describe('GamesService.findAll', () => {
       games(30, GAMES_PAGE_SIZE).map((g) => g.id),
     );
     expect(page.has_more).toBe(true);
-    expect(page.next_cursor).toBe(encodeCursor(21, filtersHash({})));
+    expect(page.next_cursor).toBe(encodeCursor({ id: 21 }, filtersHash({})));
   });
 
   it('returns next_cursor null on the last page', async () => {
@@ -99,13 +99,13 @@ describe('GamesService.findAll', () => {
     const filters = { category_id: 2 };
     await service.findAll({
       ...filters,
-      cursor: encodeCursor(15, filtersHash(filters)),
+      cursor: encodeCursor({ id: 15 }, filtersHash(filters)),
     });
     expect(whereOf()).toContainEqual({ id: { [Op.lt]: 15 } });
   });
 
   it('rejects a cursor made with different filters', async () => {
-    const cursor = encodeCursor(15, filtersHash({ category_id: 2 }));
+    const cursor = encodeCursor({ id: 15 }, filtersHash({ category_id: 2 }));
     await expect(service.findAll({ category_id: 3, cursor })).rejects.toThrow(
       BadRequestException,
     );
@@ -152,7 +152,66 @@ describe('GamesService.findAll', () => {
 
     const conditions = whereOf();
     expect(conditions).toHaveLength(2);
-    const patterns = conditions.map((c) => c[Op.or][0].logic);
+    // Name only: each condition is a single ILIKE on translate("Game"."name").
+    expect(conditions.map((c) => c.attribute.args[0].col)).toEqual([
+      'Game.name',
+      'Game.name',
+    ]);
+    const patterns = conditions.map((c) => c.logic);
     expect(patterns).toEqual(['%لعبه%', '%استراتيجيه%']);
+  });
+
+  describe('with max_duration', () => {
+    const withDuration = (id: number, minutes: number) => ({
+      ...game(id),
+      play_duration_minutes: minutes,
+    });
+
+    it('sorts by duration DESC then id DESC and puts the duration in next_cursor', async () => {
+      const rows = Array.from({ length: GAMES_PAGE_SIZE + 1 }, (_, i) =>
+        withDuration(100 - i, 60 - i),
+      );
+      gameModel.findAll.mockResolvedValue(rows);
+
+      const page = await service.findAll({ max_duration: 60 });
+
+      expect(gameModel.findAll.mock.calls[0][0].order).toEqual([
+        ['play_duration_minutes', 'DESC'],
+        ['id', 'DESC'],
+      ]);
+      expect(whereOf()).toContainEqual({
+        play_duration_minutes: { [Op.lte]: 60 },
+      });
+      const last = rows[GAMES_PAGE_SIZE - 1];
+      expect(page.next_cursor).toBe(
+        encodeCursor(
+          { id: last.id, duration: last.play_duration_minutes },
+          filtersHash({ max_duration: 60 }),
+        ),
+      );
+    });
+
+    it('continues after (duration, id) so equal durations are not skipped', async () => {
+      gameModel.findAll.mockResolvedValue([]);
+      const hash = filtersHash({ max_duration: 60 });
+      await service.findAll({
+        max_duration: 60,
+        cursor: encodeCursor({ id: 7, duration: 45 }, hash),
+      });
+
+      expect(whereOf()).toContainEqual({
+        [Op.or]: [
+          { play_duration_minutes: { [Op.lt]: 45 } },
+          { play_duration_minutes: 45, id: { [Op.lt]: 7 } },
+        ],
+      });
+    });
+
+    it('rejects a cursor without a duration', async () => {
+      const cursor = encodeCursor({ id: 7 }, filtersHash({ max_duration: 60 }));
+      await expect(
+        service.findAll({ max_duration: 60, cursor }),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 });
