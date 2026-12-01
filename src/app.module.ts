@@ -9,6 +9,7 @@ import { GamesModule } from './games/games.module.js';
 import { CafesModule } from './modules/cafe/cafes.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { FavoritesModule } from './modules/favorites/favorites.module.js';
+import { CafeApplicationModule } from './modules/cafe-application/cafe-application.module.js';
 
 @Module({
   imports: [
@@ -19,7 +20,6 @@ import { FavoritesModule } from './modules/favorites/favorites.module.js';
     GamesModule,
     CafesModule,
     OrdersModule,
-    FavoritesModule
   ],
   controllers: [AppController],
   providers: [AppService],

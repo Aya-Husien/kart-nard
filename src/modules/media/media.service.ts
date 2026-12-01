@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
-import { UniqueConstraintError } from 'sequelize';
+import { UniqueConstraintError, type Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { detectFileType } from './file-type.detector.js';
 import { MEDIA_OWNER_TYPES, type MediaOwnerType } from './media.constants.js';
@@ -112,31 +112,88 @@ export class MediaService {
     }
   }
 
-  async attachMany({ ownerType, ownerId, files, primaryIndex }: AttachManyInput): Promise<AttachManyResult> {
-    this.assertPrimaryIndex(primaryIndex, files.length);
+ async attachMany({
+  ownerType,
+  ownerId,
+  files,
+  primaryIndex,
+}: AttachManyInput): Promise<AttachManyResult> {
+  this.assertPrimaryIndex(primaryIndex, files.length);
 
-    const result: AttachManyResult = { saved: [], failed: [] };
-    for (const [i, file] of files.entries()) {
-      try {
-        result.saved.push(await this.attach({ ownerType, ownerId, file, isPrimary: i === primaryIndex }));
-      } catch (err) {
-        if (err instanceof HttpException) {
-          const body = err.getResponse() as { code?: string };
-          result.failed.push({ filename: file.originalname, code: body.code ?? 'MEDIA_REJECTED', message: err.message });
-        } else {
-          this.logger.error(`Failed to save ${file.originalname}`, (err as Error)?.stack);
-          result.failed.push({ filename: file.originalname, code: 'MEDIA_SAVE_FAILED', message: 'Could not save file' });
-        }
+  // The selected primary file must be a valid image.
+  if (primaryIndex !== undefined) {
+    const detected = detectFileType(files[primaryIndex].buffer);
+
+    if (!detected || detected.mediaType !== 'IMAGE') {
+      throw new BadRequestException({
+        code: 'PRIMARY_MUST_BE_IMAGE',
+        message: 'The selected primary media must be a valid image',
+      });
+    }
+  }
+
+  const result: AttachManyResult = {
+    saved: [],
+    failed: [],
+  };
+
+  for (const [i, file] of files.entries()) {
+    try {
+      result.saved.push(
+        await this.attach({
+          ownerType,
+          ownerId,
+          file,
+          isPrimary: i === primaryIndex,
+        }),
+      );
+    } catch (err) {
+      if (err instanceof HttpException) {
+        const body = err.getResponse() as { code?: string };
+
+        result.failed.push({
+          filename: file.originalname,
+          code: body.code ?? 'MEDIA_REJECTED',
+          message: err.message,
+        });
+      } else {
+        this.logger.error(
+          `Failed to save ${file.originalname}`,
+          (err as Error)?.stack,
+        );
+
+        result.failed.push({
+          filename: file.originalname,
+          code: 'MEDIA_SAVE_FAILED',
+          message: 'Could not save file',
+        });
       }
     }
-    return result;
   }
+
+  return result;
+}
 
   async remove(ownerType: MediaOwnerType, ownerId: number, mediaId: number): Promise<void> {
     const row = await this.mediaModel.findOne({ where: { id: mediaId, owner_type: ownerType, owner_id: ownerId } });
     if (!row) throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Media not found' });
     await row.destroy();
     await this.storage.delete(row.media_url).catch((e) => this.logger.error(`Orphan file left: ${row.media_url}`, e?.stack));
+  }
+
+  /** Delete the DB row atomically with owner changes; remove the physical file only after commit. */
+  async removeInTransaction(ownerType: MediaOwnerType, ownerId: number, mediaId: number, transaction: Transaction): Promise<void> {
+    const row = await this.mediaModel.findOne({
+      where: { id: mediaId, owner_type: ownerType, owner_id: ownerId },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!row) throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Media not found' });
+    const path = row.media_url;
+    await row.destroy({ transaction });
+    transaction.afterCommit(async () => {
+      await this.storage.delete(path).catch((e) => this.logger.error(`Orphan file left: ${path}`, e?.stack));
+    });
   }
   
 async findByOwners(

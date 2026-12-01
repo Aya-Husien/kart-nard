@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { GamesController } from './games.controller.js';
+import { GamesController } from './controllers/games.controller.js';
 
 describe('GamesController', () => {
   it('passes the query straight to the service', async () => {

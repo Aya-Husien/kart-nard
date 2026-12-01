@@ -22,6 +22,6 @@ import type { ServerResponse } from 'node:http';
     }),
   ],
   providers: [MediaService, MediaStorageService],
-  exports: [MediaService],
+  exports: [MediaService , ],
 })
 export class MediaModule { }

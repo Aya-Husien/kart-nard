@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Op } from 'sequelize';
-import { GamesService } from './games.service.js';
+import { GamesService } from './services/games.service.js';
 import { GAMES_PAGE_SIZE } from './games.constants.js';
 import { encodeCursor, filtersHash } from './games-cursor.js';
 

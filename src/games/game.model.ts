@@ -1,4 +1,4 @@
-import { Column, DataType, Model, Table } from 'sequelize-typescript';
+import { Column, DataType, Model, Table ,DeletedAt} from 'sequelize-typescript';
 
 export const GAME_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
 export const GAME_LEVELS = ['EASY', 'MEDIUM', 'HARD'] as const;
@@ -7,7 +7,7 @@ export type GameLevel = (typeof GAME_LEVELS)[number];
 export const GAME_TIERS = ['A', 'B', 'C'] as const;
 export type GameTier = (typeof GAME_TIERS)[number];
 
-@Table({ tableName: 'games', underscored: true, timestamps: true })
+@Table({ tableName: 'games', underscored: true, timestamps: true, paranoid: true, deletedAt: 'deleted_at' })
 export class Game extends Model {
   @Column({ type: DataType.INTEGER, primaryKey: true, autoIncrement: true })
   declare id: number;
@@ -56,4 +56,10 @@ export class Game extends Model {
 
   declare createdAt: Date;
   declare updatedAt: Date;
+ @DeletedAt
+@Column({
+  field: 'deleted_at',
+  type: DataType.DATE,
+})
+declare deletedAt: Date | null;
 }

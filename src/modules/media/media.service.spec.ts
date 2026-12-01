@@ -28,7 +28,7 @@ describe('MediaService', () => {
   it('stores file then row with detected type (non-primary: no demote)', async () => {
     const res = await service.attachMany(one());
     expect(res.saved).toHaveLength(1);
-    expect(storage.save).toHaveBeenCalledWith('game', 'png', png);
+    expect(storage.save).toHaveBeenCalledWith('game/7', 'png', png);
     expect(model.create).toHaveBeenCalledWith(
       { owner_type: 'GAME', owner_id: 7, media_url: 'game/u.png', media_type: 'IMAGE', is_primary: false },
       { transaction: tx },
@@ -53,12 +53,19 @@ describe('MediaService', () => {
     expect(storage.delete).toHaveBeenCalledWith('game/u.png');
   });
 
-  it('rejected primary (not an image) leaves the old primary untouched', async () => {
-    const res = await service.attachMany(one(file(pdf), 0));
-    expect(res.failed[0]).toMatchObject({ code: 'PRIMARY_MUST_BE_IMAGE' });
-    expect(model.update).not.toHaveBeenCalled();
-    expect(storage.save).not.toHaveBeenCalled();
+ it('rejects invalid primary before touching disk or changing the old primary', async () => {
+  await expect(
+    service.attachMany(one(file(pdf), 0)),
+  ).rejects.toMatchObject({
+    response: {
+      code: 'PRIMARY_MUST_BE_IMAGE',
+    },
   });
+
+  expect(model.update).not.toHaveBeenCalled();
+  expect(model.create).not.toHaveBeenCalled();
+  expect(storage.save).not.toHaveBeenCalled();
+});
 
   it('rejects unsupported content without touching disk', async () => {
     const res = await service.attachMany(one(file(Buffer.from('nope'))));

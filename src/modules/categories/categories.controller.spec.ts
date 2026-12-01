@@ -9,8 +9,8 @@ import request from 'supertest';
 import { UniqueConstraintError } from 'sequelize';
 import { CategoriesController } from './categories.controller.js';
 import { CategoriesService } from './categories.service.js';
-import { HttpErrorFilter } from '../common/http-error-fillter.js';
-import { validationExceptionFactory } from '../common/validation-exception.factory.js';
+import { validationExceptionFactory } from '../../common/validation-exception.factory.js';
+import { HttpErrorFilter } from '../../common/http-error-fillter.js';
 
 describe('CategoriesController (HTTP)', () => {
   let app: INestApplication;
