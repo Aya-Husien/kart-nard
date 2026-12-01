@@ -34,7 +34,8 @@
     "seed:reviews": "npm run seed -- reviews",
     "seed:media": "npm run seed -- media",
     "seed:cafes": "npm run seed -- cafes",
-    "format:check": "prettier --check \"src/**/*.ts\""
+    "format:check": "prettier --check \"src/**/*.ts\"",
+    "test:orders": "node scripts/run-orders-integration.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
