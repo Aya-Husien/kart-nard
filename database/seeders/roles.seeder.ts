@@ -3,11 +3,11 @@ import { type QueryInterface, QueryTypes } from 'sequelize';
 
 const roles = [
   {
-    name: 'customer',
+    name: 'CUSTOMER',
     description: 'مستخدم يستطيع تصفح الألعاب واستئجارها وتقييمها.',
   },
   {
-    name: 'admin',
+    name: 'ADMIN',
     description: 'مسؤول يستطيع إدارة الألعاب والطلبات والمستخدمين.',
   },
 ];
