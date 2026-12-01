@@ -1,15 +1,15 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, Query } from '@nestjs/common';
-import { GameQueryDto } from './dto/game-query.dto.js';
-import { GamePageDto } from './dto/game-page.dto.js';
-import { GamesService } from './games.service.js';
-import { CreateGameDto } from './dto/create-game.dto.js';
-import { UpdateGameDto } from './dto/update-game.dto.js';
+import { GameQueryDto } from '../dto/game-query.dto.js';
+import { GamePageDto } from '../dto/game-page.dto.js';
+import { GamesService } from '../services/games.service.js';
+import { CreateGameDto } from '../dto/create-game.dto.js';
+import { UpdateGameDto } from '../dto/update-game.dto.js';
 import {
   ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags,
 } from '@nestjs/swagger';
-import { TopRatedGameDto } from '../modules/reviews/top-rated-game.dto.js';
-import { GameDetailDto } from './dto/game-detailes.dto.js';
-import { ParseIdPipe } from '../common/pipes/parse-id.pipe.js';
+import { TopRatedGameDto } from '../../modules/reviews/top-rated-game.dto.js';
+import { GameDetailDto } from '../dto/game-detailes.dto.js';
+import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
 
 @Controller('games')
 export class GamesController {
@@ -21,10 +21,6 @@ export class GamesController {
 findTopRated(): Promise<TopRatedGameDto[]> {
   return this.gamesService.findTopRated();
 }
-  @Post()
-  create(@Body() createGameDto: CreateGameDto) {
-    return this.gamesService.create(createGameDto);
-  }
 
   @Get()
   @ApiOperation({
@@ -42,16 +38,5 @@ findTopRated(): Promise<TopRatedGameDto[]> {
 findOne(@Param('id', ParseIdPipe) id: number): Promise<GameDetailDto> {
   return this.gamesService.findOne(id);
 }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateGameDto: UpdateGameDto) {
-    return this.gamesService.update(+id, updateGameDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.gamesService.remove(+id);
-  }
-
 
 }

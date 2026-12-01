@@ -45,13 +45,15 @@ describe('CafesService', () => {
       expect(mediaService.findByOwners).not.toHaveBeenCalled();
     });
 
-    it('queries ACTIVE cafes only, maps primary image, trims time, ONE media query (no N+1)', async () => {
+    it('queries all cafes regardless of status, maps primary image, trims time, ONE media query (no N+1)', async () => {
       cafeModel.findAll.mockResolvedValue([cafe({ id: 2 }), cafe({ id: 1 })]);
       mediaService.findByOwners.mockResolvedValue(new Map([[2, [media(10, 'cafe/2/a.jpg', true)]]]));
 
       const res = await service.findAll();
 
-      expect(cafeModel.findAll).toHaveBeenCalledWith({ where: { status: 'ACTIVE' }, order: [['id', 'DESC']] });
+     expect(cafeModel.findAll).toHaveBeenCalledWith({
+  order: [['id', 'DESC']],
+});
       expect(mediaService.findByOwners).toHaveBeenCalledTimes(1);
       expect(mediaService.findByOwners).toHaveBeenCalledWith('CAFE', [2, 1], { primaryOnly: true });
       expect(res[0]).toMatchObject({ id: 2, opens_at: '09:00', closes_at: '23:30', primary_image_url: 'http://cdn/cafe/2/a.jpg' });
