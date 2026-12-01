@@ -34,7 +34,9 @@
     "seed:reviews": "npm run seed -- reviews",
     "seed:media": "npm run seed -- media",
     "seed:cafes": "npm run seed -- cafes",
-    "format:check": "prettier --check \"src/**/*.ts\""
+    "format:check": "prettier --check \"src/**/*.ts\"",
+    "seed:reset": "node --import tsx database/reset-data.ts",
+    "seed:fresh": "npm run seed:reset && npm run migration:run && npm run seed"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
