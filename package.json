@@ -35,7 +35,12 @@
     "seed:media": "npm run seed -- media",
     "seed:cafes": "npm run seed -- cafes",
     "format:check": "prettier --check \"src/**/*.ts\"",
+<<<<<<< HEAD
     "test:orders": "node scripts/run-orders-integration.mjs"
+=======
+    "seed:reset": "node --import tsx database/reset-data.ts",
+    "seed:fresh": "npm run seed:reset && npm run migration:run && npm run seed"
+>>>>>>> be825ec6ebd4ea6e699dc9e1c9ba4fc261bff7a0
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

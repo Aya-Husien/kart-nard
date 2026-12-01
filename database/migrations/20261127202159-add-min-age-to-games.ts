@@ -2,7 +2,7 @@ import { DataTypes, Op, type QueryInterface } from 'sequelize';
 
 export async function up(queryInterface: QueryInterface) {
   await queryInterface.sequelize.transaction(async (transaction) => {
-    
+
     await queryInterface.removeColumn('games', 'age_group', { transaction });
 
     await queryInterface.addColumn(
@@ -11,6 +11,7 @@ export async function up(queryInterface: QueryInterface) {
       {
         type: DataTypes.INTEGER,
         allowNull: false,
+        defaultValue: 6,
       },
       { transaction },
     );
