@@ -16,10 +16,14 @@ import { OrderInventoryService } from './services/order-inventory.service.js';
 import { OrderPricingService } from './services/order-pricing.service.js';
 import { OrderQueryService } from './services/order-query.service.js';
 import { OrderStatusService } from './services/order-status.service.js';
+import { AdminReturnInspectionsController } from './return-inspections/admin-return-inspections.controller.js';
+import { ReturnInspectionService } from './return-inspections/return-inspection.service.js';
 
 @Module({
   imports: [AuthModule, SequelizeModule.forFeature([Order, OrderItem])],
-  controllers: [OrdersController, AdminOrdersController],
+  controllers: [OrdersController, AdminOrdersController,
+    AdminReturnInspectionsController,
+  ],
   providers: [
     OrdersService,
     OrdersRepository,
@@ -30,7 +34,8 @@ import { OrderStatusService } from './services/order-status.service.js';
     OrderStatusService,
     CustomerOrdersGuard,
     AdminOrdersGuard,
+    ReturnInspectionService,
   ],
   exports: [OrdersService],
 })
-export class OrdersModule {}
+export class OrdersModule { }

@@ -11,7 +11,7 @@ import type { AvailabilityRequest, AvailabilityRow, InventoryRow } from '../type
 
 @Injectable()
 export class OrderInventoryService {
-  constructor(private readonly repository: OrdersRepository) {}
+  constructor(private readonly repository: OrdersRepository) { }
 
   async validateAvailability(userId: number, dto: CreateOrderDto, transaction: Transaction) {
     const ids = dto.items.map((item) => item.game_id).sort((a, b) => a - b);
@@ -53,19 +53,58 @@ export class OrderInventoryService {
     await this.validateHandover(item, game, today, receipt, transaction);
   }
 
-  async deliver(item: OrderItem, transaction: Transaction): Promise<void> {
+  async deliver(
+    item: OrderItem,
+    transaction: Transaction,
+  ): Promise<void> {
     const game = await this.lockGame(item.game_id, transaction);
     const start = new Date();
     const today = bookingToday(start);
-    // Actual receipt (not dispatch) starts the paid duration. Recheck the shifted period.
-    await this.validateHandover(item, game, today, today, transaction);
+
+    // Prevent early rental delivery.
+    if (
+      item.item_type === OrderType.RENTAL &&
+      item.requested_start_date &&
+      today < item.requested_start_date
+    ) {
+      throw new ConflictException(
+        'Cannot deliver before the requested start date',
+      );
+    }
+
+    await this.validateHandover(
+      item,
+      game,
+      today,
+      today,
+      transaction,
+    );
+
     if (item.item_type === OrderType.PURCHASE) {
-      await this.repository.recordPurchase(game.id, item.quantity, transaction);
+      await this.repository.recordPurchase(
+        game.id,
+        item.quantity,
+        transaction,
+      );
       return;
     }
-    const due = new Date(start.getTime() + item.rental_duration! * DAY_MS);
-    await this.repository.createRental(item.id, start, due, transaction);
-    await this.repository.recordRental(game.id, item.quantity, transaction);
+
+    const due = new Date(
+      start.getTime() + item.rental_duration! * DAY_MS,
+    );
+
+    await this.repository.createRental(
+      item.id,
+      start,
+      due,
+      transaction,
+    );
+
+    await this.repository.recordRental(
+      game.id,
+      item.quantity,
+      transaction,
+    );
   }
 
   private async validateHandover(
@@ -102,7 +141,7 @@ export class OrderInventoryService {
     if (!rental?.actual_return_date) throw new ConflictException('Rental must be returned before completion');
     const inspection = await this.repository.lockInspection(rental.id, transaction);
     if (!inspection || inspection.good_quantity < 0 || inspection.damaged_quantity < 0 ||
-        inspection.good_quantity + inspection.damaged_quantity !== item.quantity) {
+      inspection.good_quantity + inspection.damaged_quantity !== item.quantity) {
       throw new ConflictException('A complete return inspection is required');
     }
     if (game.rented_quantity < item.quantity || game.stock_quantity < game.rented_quantity) {
