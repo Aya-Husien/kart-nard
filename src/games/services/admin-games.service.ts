@@ -12,8 +12,8 @@ import { AdminUpdateGameDto } from '../dto/admin-update-game.dto.js';
 import { AdminGameResponseDto } from '../dto/admin-game-response.dto.js';
 import { detectFileType } from '../../modules/media/file-type.detector.js';
 import { AddGameMediaDto } from '../dto/add-game-media.dto.js';
-import { RentalStatus } from '../../modules/orders/enums/rental-status.enum.js';
 import { OrderItemStatus } from '../../modules/order-items/enums/order-item-status.enum.js';
+import { MediaResponseDto } from '../../modules/media/dto/media-response.dto.js';
 
 const BLOCKING_RENTAL_ITEM_STATUSES: OrderItemStatus[] = [
   OrderItemStatus.PENDING,
@@ -343,19 +343,29 @@ async remove(id: number): Promise<{ id: number; deleted: true }> {
   files: Express.Multer.File[],
   dto: AddGameMediaDto,
 ) {
-    if (!files.length) throw new BadRequestException('At least one file is required');
-    this.assertAllowedGameMedia(files);
-    await this.findActiveGame(id);
-    return this.media.attachMany({
+  if (!files.length) {
+    throw new BadRequestException('At least one file is required');
+  }
+
+  this.assertAllowedGameMedia(files);
+  await this.findActiveGame(id);
+
+  // رفع الصور الجديدة
+  const result = await this.media.attachMany({
     ownerType: 'GAME',
     ownerId: id,
     files,
     primaryIndex: dto.primary_index,
   });
-  //  if (!result.saved.length) throw new BadRequestException({ code: 'MEDIA_UPLOAD_FAILED', failed: result.failed });
-   // return { saved: result.saved.map((m) => ({ id: m.id, media_type: m.media_type, is_primary: m.is_primary })), failed: result.failed };
-  }
 
+  // جلب جميع صور اللعبة، القديمة والجديدة
+  const allMedia = await this.media.findByOwners('GAME', [id]);
+
+  return {
+    saved: (allMedia.get(id) ?? []).map(MediaResponseDto.from),
+    failed: result.failed,
+  };
+}
   async removeMedia(gameId: number, mediaId: number) {
     await this.sequelize.transaction(async (transaction) => {
       await this.findActiveGameForUpdate(gameId, transaction);
