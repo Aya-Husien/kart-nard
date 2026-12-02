@@ -12,7 +12,6 @@ import { AdminUpdateGameDto } from '../dto/admin-update-game.dto.js';
 import { AdminGameResponseDto } from '../dto/admin-game-response.dto.js';
 import { detectFileType } from '../../modules/media/file-type.detector.js';
 import { AddGameMediaDto } from '../dto/add-game-media.dto.js';
-import { RentalStatus } from '../../modules/orders/enums/rental-status.enum.js';
 import { OrderItemStatus } from '../../modules/order-items/enums/order-item-status.enum.js';
 
 const BLOCKING_RENTAL_ITEM_STATUSES: OrderItemStatus[] = [
