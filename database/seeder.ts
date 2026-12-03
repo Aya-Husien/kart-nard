@@ -7,7 +7,7 @@ import { Sequelize, type QueryInterface } from 'sequelize';
 // Normal runs preserve existing records. Only the new orders seeder supports
 // an explicit, fixture-scoped reset: npm run seed -- orders --reset
 const SEED_ORDER = [
-  'roles', 'categories', 'customers', 'games', 'media', 'reviews', 'cafes',
+  'roles', 'categories', 'package','customers', 'games', 'media', 'reviews', 'cafes',
   'orders', 'favorites',
 ] as const;
 const SEEDERS_DIR = join(import.meta.dirname, 'seeders');

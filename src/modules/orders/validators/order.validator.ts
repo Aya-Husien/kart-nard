@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { CreateOrderDto } from '../dto/create-order.dto.js';
 import { OrderType } from '../enums/order-type.enum.js';
-import { bookingToday, MAX_ORDER_ITEMS, rentalWindowError } from '../booking/booking-date.policy.js';
+import { bookingToday, rentalWindowError } from '../booking/booking-date.policy.js';
 
 export function validateId(id: number): void {
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
@@ -11,8 +11,8 @@ export function validateId(id: number): void {
 
 export function validateCreate(dto: CreateOrderDto, today = bookingToday()): void {
   if (!Object.values(OrderType).includes(dto.order_type)) throw new BadRequestException('Invalid order type');
-  if (!Array.isArray(dto.items) || dto.items.length < 1 || dto.items.length > MAX_ORDER_ITEMS) {
-    throw new BadRequestException(`Provide 1 to ${MAX_ORDER_ITEMS} items`);
+  if (!Array.isArray(dto.items) || dto.items.length < 1) {
+    throw new BadRequestException('Provide at least 1 item');
   }
   if (dto.order_type === OrderType.PURCHASE && dto.coupon_code != null) {
     throw new BadRequestException('Coupons are allowed only for rentals');
@@ -31,3 +31,4 @@ export function validateCreate(dto: CreateOrderDto, today = bookingToday()): voi
     }
   }
 }
+

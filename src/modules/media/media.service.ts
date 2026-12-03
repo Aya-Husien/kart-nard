@@ -174,6 +174,20 @@ export class MediaService {
   return result;
 }
 
+  /** Reassign polymorphic media records when an application becomes a cafe. */
+  async moveOwner(
+    fromType: MediaOwnerType,
+    fromId: number,
+    toType: MediaOwnerType,
+    toId: number,
+    transaction: Transaction,
+  ): Promise<void> {
+    await this.mediaModel.update(
+      { owner_type: toType, owner_id: toId },
+      { where: { owner_type: fromType, owner_id: fromId }, transaction },
+    );
+  }
+
   async remove(ownerType: MediaOwnerType, ownerId: number, mediaId: number): Promise<void> {
     const row = await this.mediaModel.findOne({ where: { id: mediaId, owner_type: ownerType, owner_id: ownerId } });
     if (!row) throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Media not found' });
@@ -199,7 +213,7 @@ export class MediaService {
 async findByOwners(
   ownerType: MediaOwnerType,
   ownerIds: number[],
-  options: { primaryOnly?: boolean } = {},
+  options: { primaryOnly?: boolean; transaction?: Transaction } = {},
 ): Promise<Map<number, Media[]>> {
   if (!MEDIA_OWNER_TYPES.includes(ownerType)) {
     throw new BadRequestException({ code: 'INVALID_OWNER_TYPE', message: `Unsupported owner type: ${ownerType}` });
@@ -214,6 +228,7 @@ async findByOwners(
       ...(options.primaryOnly ? { is_primary: true } : {}),
     },
     order: [['is_primary', 'DESC'], ['id', 'ASC']],
+    transaction: options.transaction,
   });
 
   for (const row of rows) {

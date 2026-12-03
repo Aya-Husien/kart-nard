@@ -1,10 +1,7 @@
-
 import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { QueryTypes, type QueryInterface } from 'sequelize';
 import { resolve } from 'node:path';
-
 
 // عدّلي المسار حسب مكان MediaStorageService في مشروعك
 import { MediaStorageService } from '../../src/modules/media/media-storage.service';
@@ -21,6 +18,8 @@ interface ExistingMediaRow {
 interface SeederContext {
   context: QueryInterface;
 }
+
+const OWNER_TYPE = 'GAME';
 
 const PLACEHOLDER_SOURCE = resolve(
   __dirname,
@@ -72,27 +71,37 @@ export async function up({ context }: SeederContext) {
   // 3. قراءة الصورة الأصلية من مجلد assets
   const imageBuffer = await readFile(PLACEHOLDER_SOURCE);
 
-  // 4. حفظ الصورة مرة واحدة فقط في التخزين المحلي
+  // 4. حفظ نسخة لكل لعبة بنفس مسار MediaService: game/{gameId}
   const storage = new MediaStorageService();
-
-  const mediaUrl = await storage.save(
-    'games',
-    'png',
-    imageBuffer,
-  );
-
-  // 5. إنشاء سجل لكل لعبة، وكل السجلات تشير إلى نفس الملف
   const now = new Date();
 
-  const mediaRecords = gamesWithoutImage.map((gameId) => ({
-    owner_type: 'GAME',
-    owner_id: gameId,
-    media_url: mediaUrl,
-    media_type: 'IMAGE',
-    is_primary: true,
-    created_at: now,
-  }));
+  const mediaRecords: Array<{
+    owner_type: string;
+    owner_id: number;
+    media_url: string;
+    media_type: string;
+    is_primary: boolean;
+    created_at: Date;
+  }> = [];
 
+  for (const gameId of gamesWithoutImage) {
+    const mediaUrl = await storage.save(
+      `${OWNER_TYPE.toLowerCase()}/${gameId}`,
+      'png',
+      imageBuffer,
+    );
+
+    mediaRecords.push({
+      owner_type: OWNER_TYPE,
+      owner_id: gameId,
+      media_url: mediaUrl,
+      media_type: 'IMAGE',
+      is_primary: true,
+      created_at: now,
+    });
+  }
+
+  // 5. إنشاء السجلات
   await context.sequelize.transaction(async (transaction) => {
     await context.bulkInsert('media', mediaRecords, { transaction });
   });

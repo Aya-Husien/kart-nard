@@ -19,13 +19,13 @@ const migrator = new Umzug({
         glob: 'database/migrations/*.ts',
         resolve: ({ name, path, context }) => ({
             name,
-            up: async () => {
+            up: async ({ context }) => {
                 const migration = await import(pathToFileURL(path!).href);
-                await migration.up({ context });
+                await migration.up(context);
             },
-            down: async () => {
+            down: async ({ context }) => {
                 const migration = await import(pathToFileURL(path!).href);
-                await migration.down({ context });
+                await migration.down(context);
             },
         }),
     },

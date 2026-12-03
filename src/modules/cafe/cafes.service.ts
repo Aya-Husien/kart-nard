@@ -1,18 +1,28 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/sequelize';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/sequelize';
+import { Op, Transaction } from 'sequelize';
+import { Sequelize } from 'sequelize-typescript';
 import { Cafe } from './cafe.model.js';
 import { CafeGame } from './cafe-game.model.js';
 import { Game } from '../../games/game.model.js';
-import { MediaService } from '../media/media.service.js';
+import { MediaService, type UploadedFileLike } from '../media/media.service.js';
+import { Media } from '../media/media.model.js';
+import { MediaResponseDto } from '../media/dto/media-response.dto.js';
+import { detectFileType } from '../media/file-type.detector.js';
 import  { CafeListItemDto } from './dto/cafe-list-item.dto.js';
 import  { CafeDetailDto } from './dto/cafe-detail.dto.js';
+import { CafeResponseDto } from './dto/cafe-response.dto.js';
+import { UpdateCafeDto } from './dto/update-cafe.dto.js';
+import { AddCafeMediaDto } from './dto/add-cafe-media.dto.js';
 
 @Injectable()
 export class CafesService {
   constructor(
+    @InjectConnection() private readonly db: Sequelize,
     @InjectModel(Cafe) private readonly cafeModel: typeof Cafe,
     @InjectModel(CafeGame) private readonly cafeGameModel: typeof CafeGame,
     @InjectModel(Game) private readonly gameModel: typeof Game,
+    @InjectModel(Media) private readonly mediaModel: typeof Media,
     private readonly mediaService: MediaService,
   ) {}
 
@@ -74,4 +84,114 @@ export class CafesService {
   })),
 );
   }
+
+  async update(id: number, dto: UpdateCafeDto) {
+    if (!Object.values(dto).some((value) => value !== undefined)) {
+      throw new BadRequestException('At least one cafe field must be provided');
+    }
+
+    return this.db.transaction(async (transaction) => {
+      const cafe = await this.cafeModel.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!cafe) throw new NotFoundException({ code: 'CAFE_NOT_FOUND', message: 'Cafe not found' });
+
+      const nextOpensAt = dto.opens_at ?? cafe.opens_at.slice(0, 5);
+      const nextClosesAt = dto.closes_at ?? cafe.closes_at.slice(0, 5);
+      if (nextOpensAt === nextClosesAt) {
+        throw new BadRequestException({
+          code: 'INVALID_OPENING_HOURS',
+          message: 'opens_at and closes_at must differ',
+        });
+      }
+
+      await cafe.update(dto, { transaction });
+      const media = await this.mediaService.findByOwners('CAFE', [id]);
+      return {
+        ...CafeResponseDto.from(cafe),
+        media: (media.get(id) ?? []).map(MediaResponseDto.from),
+      };
+    });
+  }
+
+  async deactivate(id: number) {
+    return this.db.transaction(async (transaction) => {
+      const cafe = await this.cafeModel.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!cafe) throw new NotFoundException({ code: 'CAFE_NOT_FOUND', message: 'Cafe not found' });
+      if (cafe.status !== 'INACTIVE') {
+        await cafe.update({ status: 'INACTIVE' }, { transaction });
+      }
+      return { ...CafeResponseDto.from(cafe), status: 'INACTIVE' as const };
+    });
+  }
+
+  async addMedia(id: number, files: UploadedFileLike[], dto: AddCafeMediaDto) {
+    if (!files?.length) throw new BadRequestException('At least one image is required');
+    for (const file of files) {
+      const detected = detectFileType(file.buffer);
+      if (!detected || detected.mediaType !== 'IMAGE') {
+        throw new BadRequestException('Cafe media supports images only');
+      }
+    }
+    await this.findCafe(id);
+    const result = await this.mediaService.attachMany({
+      ownerType: 'CAFE',
+      ownerId: id,
+      files,
+      primaryIndex: dto.primary_index,
+    });
+    const allMedia = await this.mediaService.findByOwners('CAFE', [id]);
+    return {
+      saved: (allMedia.get(id) ?? []).map(MediaResponseDto.from),
+      failed: result.failed,
+    };
+  }
+
+  async removeMedia(cafeId: number, mediaId: number) {
+    await this.db.transaction(async (transaction) => {
+      await this.findCafeForUpdate(cafeId, transaction);
+      const target = await this.mediaModel.findOne({
+        where: { id: mediaId, owner_type: 'CAFE', owner_id: cafeId },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!target) throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Cafe image not found' });
+
+      if (target.is_primary) {
+        const replacement = await this.mediaModel.findOne({
+          where: {
+            owner_type: 'CAFE',
+            owner_id: cafeId,
+            media_type: 'IMAGE',
+            is_primary: false,
+            id: { [Op.ne]: mediaId },
+          },
+          order: [['id', 'ASC']],
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        await target.update({ is_primary: false }, { transaction });
+        if (replacement) await replacement.update({ is_primary: true }, { transaction });
+      }
+      await this.mediaService.removeInTransaction('CAFE', cafeId, mediaId, transaction);
+    });
+    return { id: mediaId, deleted: true };
+  }
+
+  private async findCafe(id: number): Promise<Cafe> {
+    const cafe = await this.cafeModel.findByPk(id);
+    if (!cafe) throw new NotFoundException({ code: 'CAFE_NOT_FOUND', message: 'Cafe not found' });
+    return cafe;
+  }
+
+  private async findCafeForUpdate(id: number, transaction: Transaction): Promise<Cafe> {
+    const cafe = await this.cafeModel.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!cafe) throw new NotFoundException({ code: 'CAFE_NOT_FOUND', message: 'Cafe not found' });
+    return cafe;
+  }
+
 }

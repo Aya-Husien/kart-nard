@@ -24,18 +24,22 @@ const media = (id: number, path: string, isPrimary = false) => ({
 });
 
 describe('CafesService', () => {
+  let db: Record<string, any>;
   let cafeModel: { findAll: any; findByPk: any };
   let cafeGameModel: { findAll: any };
   let gameModel: { findAll: any };
   let mediaService: { findByOwners: any };
+  let mediaModel: { findOne: any };
   let service: CafesService;
 
   beforeEach(() => {
+    db = {};
     cafeModel = { findAll: vi.fn(), findByPk: vi.fn() };
     cafeGameModel = { findAll: vi.fn() };
     gameModel = { findAll: vi.fn() };
     mediaService = { findByOwners: vi.fn() };
-    service = new CafesService(cafeModel as any, cafeGameModel as any, gameModel as any, mediaService as any);
+    mediaModel = { findOne: vi.fn() };
+    service = new CafesService(db as any, cafeModel as any, cafeGameModel as any, gameModel as any, mediaModel as any, mediaService as any);
   });
 
   describe('findAll', () => {
