@@ -1,4 +1,3 @@
-
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { QueryTypes, type QueryInterface } from 'sequelize';
@@ -24,6 +23,8 @@ interface ExistingMediaRow {
   owner_id: number;
   media_url: string;
 }
+
+const OWNER_TYPE = 'CAFE';
 
 const cafes = [
   {
@@ -332,29 +333,38 @@ export async function up({ context }: SeederContext): Promise<void> {
   );
 
   // =====================================================
-  // 6. حفظ الصورة مرة واحدة وإنشاء سجلات الصور
+  // 6. حفظ نسخة لكل كافيه بنفس مسار MediaService: cafe/{cafeId}
   // =====================================================
 
   if (cafesWithoutImage.length > 0) {
     const imageBuffer = await readFile(PLACEHOLDER_SOURCE);
-
     const mediaStorage = new MediaStorageService();
 
-    // استدعاء واحد فقط لحفظ الملف الفعلي
-    const mediaUrl = await mediaStorage.save(
-      'cafes',
-      'png',
-      imageBuffer,
-    );
+    const mediaRecords: Array<{
+      owner_type: string;
+      owner_id: number;
+      media_url: string;
+      media_type: string;
+      is_primary: boolean;
+      created_at: Date;
+    }> = [];
 
-    const mediaRecords = cafesWithoutImage.map((cafe) => ({
-      owner_type: 'CAFE',
-      owner_id: cafe.id,
-      media_url: mediaUrl,
-      media_type: 'IMAGE',
-      is_primary: true,
-      created_at: now,
-    }));
+    for (const cafe of cafesWithoutImage) {
+      const mediaUrl = await mediaStorage.save(
+        `${OWNER_TYPE.toLowerCase()}/${cafe.id}`,
+        'png',
+        imageBuffer,
+      );
+
+      mediaRecords.push({
+        owner_type: OWNER_TYPE,
+        owner_id: cafe.id,
+        media_url: mediaUrl,
+        media_type: 'IMAGE',
+        is_primary: true,
+        created_at: now,
+      });
+    }
 
     await context.sequelize.transaction(async (transaction) => {
       await context.bulkInsert('media', mediaRecords, {
@@ -427,8 +437,7 @@ export async function down({ context }: SeederContext): Promise<void> {
     );
   });
 
-  // لا نحذف ملفات الصور الفعلية من التخزين المحلي
-  // لأن الملف قد يكون مشتركاً مع سجلات أخرى.
+  // لا نحذف ملفات الصور الفعلية من التخزين المحلي.
 
   console.log(`Rolled back ${cafeIds.length} cafes.`);
 }

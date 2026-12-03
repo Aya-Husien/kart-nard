@@ -8,6 +8,8 @@ import { Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { OrderItemStatus } from '../../order-items/enums/order-item-status.enum.js';
 import { OrderType } from '../enums/order-type.enum.js';
+import { SubscriptionStatus } from '../../subscriptions/enums/subscription-status.enum.js';
+import { SubscriptionsRepository } from '../../subscriptions/repositries/subscriptions.repository.js';
 import { deriveOrderStatus, pendingStatuses } from '../order-policy.js';
 import { OrdersRepository } from '../repositories/orders.repository.js';
 import { validateId } from '../validators/order.validator.js';
@@ -19,6 +21,7 @@ export class OrderStatusService {
     @InjectConnection() private readonly db: Sequelize,
     private readonly repository: OrdersRepository,
     private readonly inventory: OrderInventoryService,
+    private readonly subscriptions: SubscriptionsRepository,
   ) { }
 
   async updateItemStatus(
@@ -32,10 +35,32 @@ export class OrderStatusService {
     return this.db.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
       async (transaction) => {
-        const order = await this.repository.lockOrder(
+        // A subscription row is the serialization point shared with cancellation.
+        // Always lock it before the order row to keep one global lock order:
+        // Subscription -> Order -> OrderItem.
+        const subscriptionId = await this.subscriptions.findOrderSubscriptionId(
           orderId,
           transaction,
         );
+
+        if (subscriptionId !== null) {
+          const subscription = await this.subscriptions.lockById(
+            subscriptionId,
+            transaction,
+          );
+
+          if (!subscription) {
+            throw new NotFoundException('Subscription linked to order not found');
+          }
+
+          if (subscription.status !== SubscriptionStatus.ACTIVE) {
+            throw new ConflictException(
+              'Orders can only progress while their subscription is ACTIVE',
+            );
+          }
+        }
+
+        const order = await this.repository.lockOrder(orderId, transaction);
 
         if (!order) {
           throw new NotFoundException('Order not found');

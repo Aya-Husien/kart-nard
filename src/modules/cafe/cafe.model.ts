@@ -1,12 +1,15 @@
 import {
   AutoIncrement,
+  BelongsTo,
   Column,
   DataType,
+  ForeignKey,
   Model,
   PrimaryKey,
   Table,
 } from 'sequelize-typescript';
 import type { CafeStatus } from './cafes.constants.js';
+import { User } from '../users/models/user.model.js';
 
 @Table({
   tableName: 'cafes',
@@ -45,6 +48,13 @@ export class Cafe extends Model {
     defaultValue: 'ACTIVE',
   })
   declare status: CafeStatus;
+
+  @ForeignKey(() => User)
+  @Column({ type: DataType.INTEGER, allowNull: true })
+  declare user_id: number | null;
+
+  @BelongsTo(() => User)
+  declare owner: User | null;
 
   declare created_at: Date;
   declare updated_at: Date;

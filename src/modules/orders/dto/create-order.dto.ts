@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
-  ArrayMaxSize,
   IsArray,
   IsEnum,
   IsString,
@@ -13,7 +12,6 @@ import {
   IsObject,
 } from 'class-validator';
 
-import { MAX_ORDER_ITEMS } from '../booking/booking-date.policy.js';
 import { OrderType } from '../enums/order-type.enum.js';
 import { CreateOrderItemDto } from './create-order-item.dto.js';
 
@@ -46,9 +44,9 @@ export class CreateOrderDto {
   @ApiProperty({ type: [CreateOrderItemDto] })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(MAX_ORDER_ITEMS)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
   items!: CreateOrderItemDto[];
 }
+
