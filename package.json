@@ -36,6 +36,7 @@
     "seed:cafes": "npm run seed -- cafes",
     "format:check": "prettier --check \"src/**/*.ts\"",
     "test:orders": "node scripts/run-orders-integration.mjs",
+    "seed:statistics": "npm run seed -- statistics",
     "seed:reset": "node --import tsx database/reset-data.ts",
     "seed:fresh": "npm run seed:reset && npm run migration:run && npm run seed"
   },
