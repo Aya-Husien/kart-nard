@@ -26,20 +26,18 @@ const media = (id: number, path: string, isPrimary = false) => ({
 describe('CafesService', () => {
   let db: Record<string, any>;
   let cafeModel: { findAll: any; findByPk: any };
-  let cafeGameModel: { findAll: any };
   let gameModel: { findAll: any };
   let mediaService: { findByOwners: any };
   let mediaModel: { findOne: any };
   let service: CafesService;
 
   beforeEach(() => {
-    db = {};
+    db = { query: vi.fn() };
     cafeModel = { findAll: vi.fn(), findByPk: vi.fn() };
-    cafeGameModel = { findAll: vi.fn() };
     gameModel = { findAll: vi.fn() };
     mediaService = { findByOwners: vi.fn() };
     mediaModel = { findOne: vi.fn() };
-    service = new CafesService(db as any, cafeModel as any, cafeGameModel as any, gameModel as any, mediaModel as any, mediaService as any);
+    service = new CafesService(db as any, cafeModel as any, gameModel as any, mediaModel as any, mediaService as any);
   });
 
   describe('findAll', () => {
@@ -70,12 +68,12 @@ describe('CafesService', () => {
       cafeModel.findByPk.mockResolvedValue(null);
       await expect(service.findOne(99)).rejects.toBeInstanceOf(NotFoundException);
       expect(mediaService.findByOwners).not.toHaveBeenCalled();
-      expect(cafeGameModel.findAll).not.toHaveBeenCalled();
+      expect(db.query).not.toHaveBeenCalled();
     });
 
-    it('returns all cafe media (primary first) and games with primary image only', async () => {
+    it('returns only current-week selected games whose matching rental order items are DELIVERED', async () => {
       cafeModel.findByPk.mockResolvedValue(cafe());
-      cafeGameModel.findAll.mockResolvedValue([{ game_id: 7 }, { game_id: 5 }]);
+      db.query.mockResolvedValue([{ game_id: 7 }, { game_id: 5 }]);
       gameModel.findAll.mockResolvedValue([game(7), game(5, { status: 'INACTIVE' })]);
       mediaService.findByOwners.mockImplementation(async (type: string) =>
         type === 'CAFE'
@@ -85,6 +83,14 @@ describe('CafesService', () => {
 
       const res = await service.findOne(1);
 
+      expect(db.query).toHaveBeenCalledWith(
+        expect.stringContaining("s.status = 'ACTIVE'"),
+        expect.objectContaining({ replacements: { cafeId: 1 } }),
+      );
+      const gamesQuery = db.query.mock.calls[0][0] as string;
+      expect(gamesQuery).toContain("oi.status = 'DELIVERED'");
+      expect(gamesQuery).toContain("oi.item_type = 'RENTAL'");
+      expect(gamesQuery).toContain('oi.game_id = sws.game_id');
       expect(res.media).toEqual([
         { id: 1, url: 'http://cdn/cafe/1/p.jpg', media_type: 'IMAGE', is_primary: true },
         { id: 2, url: 'http://cdn/cafe/1/b.jpg', media_type: 'IMAGE', is_primary: false },
@@ -96,9 +102,9 @@ describe('CafesService', () => {
       expect(mediaService.findByOwners).toHaveBeenCalledWith('GAME', [7, 5], { primaryOnly: true });
     });
 
-    it('cafe without games: skips game and game-media queries, still returns media', async () => {
+    it('returns an empty games array when no current-week order items are DELIVERED or no active subscription exists', async () => {
       cafeModel.findByPk.mockResolvedValue(cafe({ status: 'INACTIVE' }));
-      cafeGameModel.findAll.mockResolvedValue([]);
+      db.query.mockResolvedValue([]);
       mediaService.findByOwners.mockResolvedValue(new Map());
 
       const res = await service.findOne(1);
