@@ -7,6 +7,7 @@ import { AddressesModule } from './modules/addresses/addresses.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
 import { GamesModule } from './games/games.module.js';
 import { CafesModule } from './modules/cafe/cafes.module.js';
+import { CafeReservationsModule } from './modules/cafe-reservations/cafe-reservations.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { FavoritesModule } from './modules/favorites/favorites.module.js';
 import { CafeApplicationsModule } from './modules/cafe-application/cafe-applications.module.js';
@@ -14,16 +15,22 @@ import { SubscriptionsModule } from './modules/subscriptions/subscriptions.modul
 import { PackagesModule } from './modules/packages/packages.module.js';
 import { StatisticsModule } from './modules/statistics/statistics.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
+<<<<<<< HEAD
 import { CouponsModule } from './modules/coupons/coupons.module.js';
+=======
+>>>>>>> bfd0888bea39ee66571bd37eb4ce122ef4aac4d1
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
+
     CoreModule,
     AuthModule,
     AddressesModule,
     CategoriesModule,
     GamesModule,
     CafesModule,
+    CafeReservationsModule,
     OrdersModule,
     FavoritesModule,
     CafeApplicationsModule,

@@ -1,9 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
-import { Op, Transaction } from 'sequelize';
+import { Op, QueryTypes, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { Cafe } from './cafe.model.js';
-import { CafeGame } from './cafe-game.model.js';
 import { Game } from '../../games/game.model.js';
 import { MediaService, type UploadedFileLike } from '../media/media.service.js';
 import { Media } from '../media/media.model.js';
@@ -20,7 +19,6 @@ export class CafesService {
   constructor(
     @InjectConnection() private readonly db: Sequelize,
     @InjectModel(Cafe) private readonly cafeModel: typeof Cafe,
-    @InjectModel(CafeGame) private readonly cafeGameModel: typeof CafeGame,
     @InjectModel(Game) private readonly gameModel: typeof Game,
     @InjectModel(Media) private readonly mediaModel: typeof Media,
     private readonly mediaService: MediaService,
@@ -42,7 +40,11 @@ export class CafesService {
 );
   }
 
-  /** Cafe + all its media + its games (primary image only). Fixed number of queries. */
+  /**
+   * Returns games from the latest subscription week whose scheduled delivery
+   * time has arrived, but only after their matching rental order items are DELIVERED.
+   * Future weeks, undelivered games, and terminal subscriptions are excluded.
+   */
   async findOne(id: number): Promise<CafeDetailDto> {
     const cafe = await this.cafeModel.findByPk(id);
     if (!cafe) {
@@ -52,37 +54,65 @@ export class CafesService {
       });
     }
 
-    const [mediaByCafe, links] = await Promise.all([
+    const [mediaByCafe, currentWeekSelections] = await Promise.all([
       this.mediaService.findByOwners('CAFE', [id]),
-      this.cafeGameModel.findAll({
-        where: { cafe_id: id },
-        attributes: ['game_id'],
-        raw: true,
-      }),
+      this.db.query<{ game_id: number }>(
+        `SELECT DISTINCT sws.game_id
+         FROM subscriptions AS s
+         INNER JOIN orders AS o
+           ON o.subscription_id = s.id
+         INNER JOIN subscription_week_selections AS sws
+           ON sws.subscription_id = s.id
+          AND sws.week_number = o.week_number
+         INNER JOIN order_items AS oi
+           ON oi.order_id = o.id
+          AND oi.game_id = sws.game_id
+          AND oi.item_type = 'RENTAL'
+          AND oi.status = 'DELIVERED'
+         WHERE s.cafe_id = :cafeId
+           AND s.status = 'ACTIVE'
+           AND o.scheduled_delivery_at IS NOT NULL
+           AND o.scheduled_delivery_at <= CURRENT_TIMESTAMP
+           AND o.week_number = (
+             SELECT o2.week_number
+             FROM orders AS o2
+             WHERE o2.subscription_id = s.id
+               AND o2.scheduled_delivery_at IS NOT NULL
+               AND o2.scheduled_delivery_at <= CURRENT_TIMESTAMP
+             ORDER BY o2.scheduled_delivery_at DESC, o2.week_number DESC
+             LIMIT 1
+           )`,
+        {
+          replacements: { cafeId: id },
+          type: QueryTypes.SELECT,
+        },
+      ),
     ]);
 
-    const gameIds = links.map((l) => l.game_id);
+    const gameIds = currentWeekSelections.map(({ game_id }) => game_id);
     const games = gameIds.length
       ? await this.gameModel.findAll({
-          where: { id: gameIds },
+          where: { id: { [Op.in]: gameIds } },
           order: [['id', 'DESC']],
         })
       : [];
 
     const mediaByGame = games.length
-      ? await this.mediaService.findByOwners('GAME', gameIds, {
-          primaryOnly: true,
-        })
+      ? await this.mediaService.findByOwners(
+          'GAME',
+          games.map((game) => game.id),
+          { primaryOnly: true },
+        )
       : new Map();
 
     return CafeDetailDto.of(
-  cafe,
-  mediaByCafe.get(id) ?? [],
-  games.map((game) => ({
-    game,
-    primary: mediaByGame.get(game.id)?.[0],
-  })),
-);
+      cafe,
+      mediaByCafe.get(id) ?? [],
+      games.map((game) => ({
+        game,
+        primary: mediaByGame.get(game.id)?.[0],
+      })),
+    );
   }
 
   async update(id: number, dto: UpdateCafeDto) {

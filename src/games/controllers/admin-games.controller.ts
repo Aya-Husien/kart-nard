@@ -18,7 +18,7 @@ import { AddGameMediaDto } from '../dto/add-game-media.dto.js';
 @ApiTags('Admin - Games')
 @ApiBearerAuth()
 @Controller('admin/games')
-//@UseGuards(AdminOrdersGuard)
+@UseGuards(AdminOrdersGuard)
 export class AdminGamesController {
   constructor(private readonly adminGames: AdminGamesService) { }
 

@@ -1,0 +1,19 @@
+export const OUTBOX_EVENTS = {
+  CAFE_RESERVATION_COMPLETE: 'CAFE_RESERVATION_COMPLETE',
+} as const;
+
+export const OUTBOX_AGGREGATES = {
+  CAFE_GAME_RESERVATION: 'CAFE_GAME_RESERVATION',
+} as const;
+
+export const OUTBOX_DISPATCH_CONFIG = {
+  BATCH_SIZE: 50,
+  MAX_ATTEMPTS: 10,
+  LOCK_TIMEOUT_MS: 60_000,
+  BASE_RETRY_DELAY_MS: 5_000,
+  MAX_RETRY_DELAY_MS: 15 * 60_000,
+} as const;
+
+export const CAFE_RESERVATION_JOBS = {
+  COMPLETE: 'complete-reservation',
+} as const;

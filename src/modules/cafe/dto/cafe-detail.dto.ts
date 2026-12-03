@@ -10,7 +10,7 @@ export class CafeDetailDto extends CafeResponseDto {
   @ApiProperty({ type: () => MediaResponseDto, isArray: true, description: 'All cafe media, primary image first' })
   media!: MediaResponseDto[];
 
-  @ApiProperty({ type: () => GameListItemDto, isArray: true, description: 'Games available in this cafe (primary image only)' })
+  @ApiProperty({ type: () => GameListItemDto, isArray: true, description: 'Games selected for the cafe subscription week whose scheduled delivery time has arrived (primary image only)' })
   games!: GameListItemDto[];
 
   static of(
