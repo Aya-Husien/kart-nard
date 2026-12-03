@@ -2,6 +2,12 @@ name: Database Migration Safety
 on:
   pull_request:
     branches: [main]
+  workflow_call:
+    inputs:
+      base_sha:
+        description: Previous main SHA (or last deployed SHA for manual deployment)
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -9,23 +15,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EVENT_NAME: ${{ github.event_name }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          package-manager-cache: false
       - name: Reject changes to existing migration files
         shell: bash
         run: |
           set -euo pipefail
-          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
-          changes=$(git diff --name-only --no-renames --diff-filter=DMT "$base" "$HEAD_SHA" -- backend/migrations/)
+          # Refuse to pass without a valid baseline or a tracked migration directory.
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ || ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid or missing migration comparison SHA."
+            exit 1
+          fi
+          git cat-file -e "${BASE_SHA}^{commit}"
+          git cat-file -e "${HEAD_SHA}^{commit}"
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          else
+            git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+            base=$BASE_SHA
+          fi
+          # Match migrations at repository root or under database/, src/, etc.
+          tracked=$(git ls-tree -r --name-only "$HEAD_SHA" | grep -E '(^|/)migrations/.*\.(ts|js|cjs|mjs|sql)$' || true)
+          if [[ -z "$tracked" ]]; then
+            echo "No tracked migration source files found; verify the migration directory."
+            exit 1
+          fi
+          changes=$(git diff --name-only --no-renames --diff-filter=DMT "$base" "$HEAD_SHA" -- ':(glob)**/migrations/**')
           if [[ -n "$changes" ]]; then
             echo "Existing migrations must not be modified or removed."
             printf '%s\n' "$changes"
@@ -35,10 +56,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
-          mapfile -d '' -t migrations < <(git diff --name-only -z --no-renames --diff-filter=A "$base" "$HEAD_SHA" -- 'backend/migrations/*.sql')
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          else
+            base=$BASE_SHA
+          fi
+          mapfile -d '' -t migrations < <(git diff --name-only -z --no-renames --diff-filter=A "$base" "$HEAD_SHA" -- ':(glob)**/migrations/**/*.sql')
           if (( ${#migrations[@]} == 0 )); then
-            echo "No new SQL migrations."
+            echo "No new standalone SQL migrations; Sequelize migrations are exercised by the integration workflow."
             exit 0
           fi
           npm install --global squawk-cli

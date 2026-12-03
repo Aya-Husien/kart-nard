@@ -2,15 +2,17 @@ name: Backend CI
 on:
   pull_request:
     branches: [main]
+  workflow_call:
 permissions:
   contents: read
 jobs:
   backend-quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: backend
+    env:
+      NODE_ENV: test
+      SESSION_SECRET: ci-session-secret-not-for-production-123456
+      JWT_SECRET: test-only-not-for-production
     steps:
       - uses: actions/checkout@v6
         with:
@@ -19,8 +21,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run lint:check
       - run: npm run build
-      - run: npm test -- --ci --coverage
+      - run: npm run test:cov
