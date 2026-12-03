@@ -22,6 +22,7 @@ import { PackagesModule } from './modules/packages/packages.module.js';
     GamesModule,
     CafesModule,
     OrdersModule,
+    FavoritesModule,
     CafeApplicationsModule,
     SubscriptionsModule,
     PackagesModule,
