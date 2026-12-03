@@ -13,6 +13,8 @@ import { CafeApplicationsModule } from './modules/cafe-application/cafe-applicat
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 import { PackagesModule } from './modules/packages/packages.module.js';
 import { StatisticsModule } from './modules/statistics/statistics.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
+import { CouponsModule } from './modules/coupons/coupons.module.js';
 
 @Module({
   imports: [
@@ -28,6 +30,8 @@ import { StatisticsModule } from './modules/statistics/statistics.module.js';
     SubscriptionsModule,
     PackagesModule,
     StatisticsModule,
+    ScheduleModule.forRoot(),
+    CouponsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
