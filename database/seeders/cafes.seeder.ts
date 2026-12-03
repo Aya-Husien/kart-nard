@@ -26,7 +26,7 @@ interface ExistingMediaRow {
 
 const OWNER_TYPE = 'CAFE';
 
-const cafes = [
+export const cafes = [
   {
     name: 'مقهى النرد',
     description: 'كافيه لمحبي ألعاب الاستراتيجية والتخطيط والتحديات الذهنية.',
