@@ -1,6 +1,7 @@
-import { Table, Column, DataType, Model } from 'sequelize-typescript';
+import { Table, Column, DataType, Model, ForeignKey, BelongsTo } from 'sequelize-typescript';
 import { OrderType } from '../enums/order-type.enum.js';
 import { OrderStatus } from '../enums/order-status.enum.js';
+import { Subscription } from '../../subscriptions/models/subscription.model.js';
 
 export type AddressSnapshot = string;
 
@@ -25,6 +26,20 @@ export class Order extends Model {
 
   @Column({ type: DataType.INTEGER, allowNull: true })
   declare user_coupon_id: number | null;
+
+  @ForeignKey(() => Subscription)
+  @Column({ type: DataType.INTEGER, allowNull: true })
+  declare subscription_id: number | null;
+
+  @BelongsTo(() => Subscription)
+  declare subscription: Subscription | null;
+
+  @Column({ type: DataType.SMALLINT, allowNull: true })
+  declare week_number: number | null;
+
+  @Column({ type: DataType.DATE, allowNull: true })
+  declare scheduled_delivery_at: Date | null;
+
   @Column({
     type: DataType.ENUM(...Object.values(OrderType)),
     allowNull: false,
@@ -43,3 +58,4 @@ export class Order extends Model {
   declare created_at: Date;
   declare updated_at: Date;
 }
+

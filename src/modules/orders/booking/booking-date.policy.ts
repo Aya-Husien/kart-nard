@@ -1,7 +1,6 @@
 export const BOOKING_TIME_ZONE = 'Asia/Damascus';
 export const MAX_ADVANCE_DAYS = 7;
 export const MAX_RENTAL_DAYS = 30;
-export const MAX_ORDER_ITEMS = 7;
 export const DAY_MS = 86_400_000;
 
 const formatter = new Intl.DateTimeFormat('en-GB', {

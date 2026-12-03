@@ -6,4 +6,6 @@ export const envValidationSchema = Joi.object({
     .default('development'),
   PORT: Joi.number().port().default(3000),
   DATABASE_URL: Joi.string().uri().required(),
+  SUBSCRIPTION_SELECTION_WINDOW_HOURS: Joi.number().integer().min(1).default(72),
 });
+
