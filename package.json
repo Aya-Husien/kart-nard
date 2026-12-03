@@ -25,7 +25,7 @@
     "migration:run": "npm run sequelize -- db:migrate",
     "migration:revert": "npm run sequelize -- db:migrate:undo",
     "migration:status": "npm run sequelize -- db:migrate:status",
-    "lint:check": "eslint \"{src,test}/**/*.ts\" --max-warnings=0",
+    "lint:check": "oxlint --type-aware src/ test/",
     "seed": "node --import tsx database/seeder.ts",
     "seed:categories": "npm run seed -- categories",
     "seed:roles": "npm run seed -- roles",
@@ -36,6 +36,7 @@
     "seed:cafes": "npm run seed -- cafes",
     "format:check": "prettier --check \"src/**/*.ts\"",
     "test:orders": "node scripts/run-orders-integration.mjs",
+    "seed:statistics": "npm run seed -- statistics",
     "seed:reset": "node --import tsx database/reset-data.ts",
     "seed:fresh": "npm run seed:reset && npm run migration:run && npm run seed"
   },
@@ -70,6 +71,7 @@
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
+    "@swc/core": "1.16.22",
     "@types/bcrypt": "^6.0.0",
     "@types/connect-pg-simple": "^7.0.3",
     "@types/express": "^5.0.0",
@@ -90,5 +92,13 @@
     "unplugin-swc": "^2.0.0",
     "vite": "^8.0.0",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@nestjs/mau": {
+      "undici": "6.29.1"
+    },
+    "external-editor": {
+      "tmp": "0.2.7"
+    }
   }
 }

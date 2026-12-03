@@ -8,7 +8,7 @@ import { Sequelize, type QueryInterface } from 'sequelize';
 // an explicit, fixture-scoped reset: npm run seed -- orders --reset
 const SEED_ORDER = [
   'roles', 'categories', 'package','customers', 'games', 'media', 'reviews', 'cafes',
-  'orders', 'favorites',
+  'orders', 'favorites','statistics'
 ] as const;
 const SEEDERS_DIR = join(import.meta.dirname, 'seeders');
 const SUFFIX = '.seeder.ts';

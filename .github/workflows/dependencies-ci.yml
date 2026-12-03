@@ -2,19 +2,13 @@ name: Dependency Audit
 on:
   pull_request:
     branches: [main]
+  workflow_call:
 permissions:
   contents: read
 jobs:
   npm-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [backend, frontend]
-    defaults:
-      run:
-        working-directory: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@v6
         with:
