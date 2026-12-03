@@ -8,10 +8,11 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { AdminGamesController } from './controllers/admin-games.controller.js';
 import { AdminGamesService } from './services/admin-games.service.js';
 import { Media } from '../modules/media/media.model.js';
+import { AuthModule } from '../modules/auth/auth.module.js';
 
 
 @Module({
-imports: [SequelizeModule.forFeature([Game,Media]), MediaModule, ReviewsModule],
+imports: [SequelizeModule.forFeature([Game,Media]), MediaModule, ReviewsModule,AuthModule],
   controllers: [GamesController,AdminGamesController],
   providers: [GamesService,AdminGamesService],
 })
