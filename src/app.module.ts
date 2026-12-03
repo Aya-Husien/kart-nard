@@ -12,6 +12,7 @@ import { FavoritesModule } from './modules/favorites/favorites.module.js';
 import { CafeApplicationsModule } from './modules/cafe-application/cafe-applications.module.js';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 import { PackagesModule } from './modules/packages/packages.module.js';
+import { StatisticsModule } from './modules/statistics/statistics.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { PackagesModule } from './modules/packages/packages.module.js';
     CafeApplicationsModule,
     SubscriptionsModule,
     PackagesModule,
+    StatisticsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
