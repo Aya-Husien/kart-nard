@@ -101,12 +101,18 @@ async function seedTestAccounts(testUrl, env) {
   assert(/^kart_nard_orders_[0-9a-f]{12}_test$/.test(databaseName),
     'Refusing to seed accounts outside the newly created test database.');
   const accounts = [
-    { name: 'Orders Test Customer A', email: env.ORDERS_TEST_CUSTOMER_EMAIL,
-      phone: '+963911999001', role: 'CUSTOMER', password: env.SEED_CUSTOMER_PASSWORD },
-    { name: 'Orders Test Customer B', email: env.ORDERS_TEST_OTHER_EMAIL,
-      phone: '+963911999002', role: 'CUSTOMER', password: env.SEED_CUSTOMER_PASSWORD },
-    { name: 'Orders Test Admin', email: env.ORDERS_TEST_ADMIN_EMAIL,
-      phone: '+963911999003', role: 'ADMIN', password: env.ORDERS_TEST_ADMIN_PASSWORD },
+    {
+      name: 'Orders Test Customer A', email: env.ORDERS_TEST_CUSTOMER_EMAIL,
+      phone: '+963911999001', role: 'CUSTOMER', password: env.SEED_CUSTOMER_PASSWORD
+    },
+    {
+      name: 'Orders Test Customer B', email: env.ORDERS_TEST_OTHER_EMAIL,
+      phone: '+963911999002', role: 'CUSTOMER', password: env.SEED_CUSTOMER_PASSWORD
+    },
+    {
+      name: 'Orders Test Admin', email: env.ORDERS_TEST_ADMIN_EMAIL,
+      phone: '+963911999003', role: 'ADMIN', password: env.ORDERS_TEST_ADMIN_PASSWORD
+    },
   ];
   assert(new Set(accounts.map((a) => a.email)).size === accounts.length,
     'The two customer emails and admin email must be distinct.');
@@ -148,11 +154,18 @@ async function seedTestAccounts(testUrl, env) {
 
 async function main() {
   const envFile = resolve(root, '.env');
-  assert(existsSync(envFile), 'Create your usual development .env first.');
-  // Explicitly use the file, not a stale DATABASE_URL in the PowerShell session.
-  const settings = dotenv.parse(readFileSync(envFile));
-  assert(settings.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'production',
-    'Do not run this integration suite in production.');
+  const isCI = process.env.CI === 'true';
+
+  assert(
+    isCI || existsSync(envFile),
+    'Create your usual development .env first.',
+  );
+
+  const settings = isCI
+    ? { ...process.env }
+    : dotenv.parse(readFileSync(envFile)); 
+    assert(settings.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'production',
+      'Do not run this integration suite in production.');
   assert(settings.DATABASE_URL, 'DATABASE_URL is missing in .env.');
   assert(settings.SESSION_SECRET, 'SESSION_SECRET is missing in .env.');
   assert(settings.SEED_CUSTOMER_PASSWORD?.length >= 8,

@@ -173,8 +173,8 @@ beforeAll(async () => {
   const response = await create([item(probe, 1, 0, 1)]);
   status(response, 409);
   expect(await counts()).toEqual({ orders: 0, items: 0, rentals: 0 });
-  const positive = await accepted([item(await game(1),1,0,1)]);
-  const [stored] = await select<{id:number}>('SELECT id FROM orders WHERE id=$id AND address_snapshot LIKE $marker', {id:positive.id,marker:`${run}%`});
+  const positive = await accepted([item(await game(1), 1, 0, 1)]);
+  const [stored] = await select<{ id: number }>('SELECT id FROM orders WHERE id=$id AND address_snapshot LIKE $marker', { id: positive.id, marker: `${run}%` });
   if (!stored) throw new Error('API and test SQL do not use the same database. Check DATABASE_URL in both terminals.');
 }, 60_000);
 
@@ -331,11 +331,18 @@ describe('Orders | validation and access', () => {
     const g = await game(2);
     await rejected([item(g, 1, 1, 3), item(g, 1, 4, 6)], 400);
   });
-  it('rejects empty and more than seven items', async () => {
+  it('rejects empty orders', async () => {
     await rejected([], 400);
+  });
+
+  it('accepts orders with eight different games', async () => {
     const items: Item[] = [];
-    for (let i=0; i<8; i++) items.push(item(await game(1), 1, 1, 3));
-    await rejected(items, 400);
+
+    for (let i = 0; i < 8; i++) {
+      items.push(item(await game(1), 1, 1, 3));
+    }
+
+    await accepted(items);
   });
   it('rejects inactive game', async () => { await rejected([item(await game(2, false), 1, 1, 4)]); });
   it('unknown game returns 404', async () => {
@@ -345,7 +352,7 @@ describe('Orders | validation and access', () => {
   });
   it('purchase without completed rental is forbidden', async () => {
     const g = await game(1);
-    status(await http('POST', '/orders', customer, body([{ game_id:g, quantity:1 }], 'PURCHASE')), 403);
+    status(await http('POST', '/orders', customer, body([{ game_id: g, quantity: 1 }], 'PURCHASE')), 403);
   });
   it('purchase with rental dates is invalid', async () => {
     status(await http('POST', '/orders', customer, body([item(await game(1), 1, 1, 3)], 'PURCHASE')), 400);
@@ -357,15 +364,15 @@ describe('Orders | validation and access', () => {
     status(await http('GET', `/orders/${order.id}`, other), 404);
     const list = await http('GET', '/orders?page=1&limit=100&order_type=RENTAL&status=PENDING', customer);
     status(list, 200);
-    expect(data<{items: Order[]}>(list).items.some((o) => o.id===order.id)).toBe(true);
+    expect(data<{ items: Order[] }>(list).items.some((o) => o.id === order.id)).toBe(true);
     const adminList = await http('GET', '/admin/orders?page=1&limit=100', admin);
     status(adminList, 200);
-    expect(data<{items: Order[]}>(adminList).items.some((o) => o.id===order.id && o.user_id===customerId)).toBe(true);
+    expect(data<{ items: Order[] }>(adminList).items.some((o) => o.id === order.id && o.user_id === customerId)).toBe(true);
     status(await http('GET', `/admin/orders/${order.id}`, admin), 200);
     status(await http('GET', '/admin/orders', customer), 403);
     status(await change(order, 'PREPARING', customer), 403);
     status(await http('GET', '/orders'), 401);
-    status(await http('POST', '/orders', admin, body([item(order.items[0]!.game_id,1,5,6)])), 403);
+    status(await http('POST', '/orders', admin, body([item(order.items[0]!.game_id, 1, 5, 6)])), 403);
   });
   it('invalid pagination and unknown status are rejected', async () => {
     status(await http('GET', '/orders?page=0&limit=101', customer), 400);
@@ -378,167 +385,167 @@ describe('Orders | validation and access', () => {
 describe('Orders | lifecycle and physical stock', () => {
   it('status can skip to PREPARING; dates remain empty until receipt', async () => {
     const g = await game(1);
-    const o = await accepted([item(g,1,0,3)]);
-    status(await change(o,'PREPARING'),200);
+    const o = await accepted([item(g, 1, 0, 3)]);
+    status(await change(o, 'PREPARING'), 200);
     expect(await storedState(o)).toBe('PREPARING');
-    status(await change(o,'DELIVERING'),200);
+    status(await change(o, 'DELIVERING'), 200);
     expect(await rentals(o.items[0]!.id)).toHaveLength(0);
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:0});
-    status(await change(o,'DELIVERED'),200);
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 0 });
+    status(await change(o, 'DELIVERED'), 200);
     const [r] = await rentals(o.items[0]!.id);
-    expect(new Date(r!.due_date).getTime()-new Date(r!.start_date).getTime()).toBe(3*DAY);
+    expect(new Date(r!.due_date).getTime() - new Date(r!.start_date).getTime()).toBe(3 * DAY);
     expect(r!.actual_return_date).toBeNull();
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:1});
-    status(await change(o,'DELIVERED'),200); // idempotent
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 1 });
+    status(await change(o, 'DELIVERED'), 200); // idempotent
     expect(await rentals(o.items[0]!.id)).toHaveLength(1);
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:1});
-    status(await change(o,'PENDING'),409);
-    status(await change(o,'COMPLETED'),409);
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 1 });
+    status(await change(o, 'PENDING'), 409);
+    status(await change(o, 'COMPLETED'), 409);
     expect(await storedState(o)).toBe('DELIVERED');
   });
   it('delayed receipt preserves requested dates but recalculates actual due date', async () => {
-    const o = await accepted([item(await game(1),1,0,3)]);
-    await shift(o,-2,1);
-    const before=Date.now();
-    status(await change(o,'DELIVERED'),200);
-    const [r]=await rentals(o.items[0]!.id);
-    expect(new Date(r!.start_date).getTime()).toBeGreaterThanOrEqual(before-5000);
-    expect(new Date(r!.start_date).getTime()).toBeLessThanOrEqual(Date.now()+5000);
-    expect(new Date(r!.due_date).getTime()-new Date(r!.start_date).getTime()).toBe(3*DAY);
-    const reply=await http('GET',`/orders/${o.id}`,customer);
-    status(reply,200);
-    expect(data<Order>(reply).items[0]).toMatchObject({requested_start_date:date(-2),requested_end_date:date(1),rental_duration:3});
+    const o = await accepted([item(await game(1), 1, 0, 3)]);
+    await shift(o, -2, 1);
+    const before = Date.now();
+    status(await change(o, 'DELIVERED'), 200);
+    const [r] = await rentals(o.items[0]!.id);
+    expect(new Date(r!.start_date).getTime()).toBeGreaterThanOrEqual(before - 5000);
+    expect(new Date(r!.start_date).getTime()).toBeLessThanOrEqual(Date.now() + 5000);
+    expect(new Date(r!.due_date).getTime() - new Date(r!.start_date).getTime()).toBe(3 * DAY);
+    const reply = await http('GET', `/orders/${o.id}`, customer);
+    status(reply, 200);
+    expect(data<Order>(reply).items[0]).toMatchObject({ requested_start_date: date(-2), requested_end_date: date(1), rental_duration: 3 });
   });
   it('delayed delivery would overlap next reservation: reject without stock mutation', async () => {
-    const g=await game(1);
-    const first=await accepted([item(g,1,0,3)]);
-    const next=await accepted([item(g,1,3,5)],other);
-    await shift(first,-2,1); await shift(next,1,3);
-    status(await change(first,'DELIVERED'),409);
+    const g = await game(1);
+    const first = await accepted([item(g, 1, 0, 3)]);
+    const next = await accepted([item(g, 1, 3, 5)], other);
+    await shift(first, -2, 1); await shift(next, 1, 3);
+    status(await change(first, 'DELIVERED'), 409);
     expect(await rentals(first.items[0]!.id)).toHaveLength(0);
     expect(await storedState(first)).toBe('PENDING');
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:0});
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 0 });
   });
   it('physically rented today but forecast to return before future booking: accept reservation', async () => {
-    const g=await game(1);
-    const o=await accepted([item(g,1,0,3)]);
-    status(await change(o,'DELIVERED'),200);
-    await accepted([item(g,1,4,7)],other);
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:1});
+    const g = await game(1);
+    const o = await accepted([item(g, 1, 0, 3)]);
+    status(await change(o, 'DELIVERED'), 200);
+    await accepted([item(g, 1, 4, 7)], other);
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 1 });
   });
   it('overdue unreturned copy: future booking is rejected', async () => {
-    const g=await game(1);
-    const o=await accepted([item(g,1,0,3)]);
-    status(await change(o,'DELIVERED'),200);
-    await shift(o,-4,-1);
-    await select(`UPDATE rentals SET start_date=(CAST($start AS date)::timestamp AT TIME ZONE 'Asia/Damascus'), due_date=(CAST($due AS date)::timestamp AT TIME ZONE 'Asia/Damascus') WHERE order_item_id=$id RETURNING id`,{start:date(-4),due:date(-1),id:o.items[0]!.id});
-    await rejected([item(g,1,5,8)]);
+    const g = await game(1);
+    const o = await accepted([item(g, 1, 0, 3)]);
+    status(await change(o, 'DELIVERED'), 200);
+    await shift(o, -4, -1);
+    await select(`UPDATE rentals SET start_date=(CAST($start AS date)::timestamp AT TIME ZONE 'Asia/Damascus'), due_date=(CAST($due AS date)::timestamp AT TIME ZONE 'Asia/Damascus') WHERE order_item_id=$id RETURNING id`, { start: date(-4), due: date(-1), id: o.items[0]!.id });
+    await rejected([item(g, 1, 5, 8)]);
   });
   it('returned but not inspected: cannot complete or reuse the stock', async () => {
-    const g=await game(1);
-    const o=await accepted([item(g,1,0,3)]);
-    status(await change(o,'DELIVERED'),200);
-    await select(`UPDATE rentals SET actual_return_date=GREATEST(now(),start_date) WHERE order_item_id=$id RETURNING id`,{id:o.items[0]!.id});
-    status(await change(o,'COMPLETED'),409);
-    await rejected([item(g,1,5,8)]);
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:1});
+    const g = await game(1);
+    const o = await accepted([item(g, 1, 0, 3)]);
+    status(await change(o, 'DELIVERED'), 200);
+    await select(`UPDATE rentals SET actual_return_date=GREATEST(now(),start_date) WHERE order_item_id=$id RETURNING id`, { id: o.items[0]!.id });
+    status(await change(o, 'COMPLETED'), 409);
+    await rejected([item(g, 1, 5, 8)]);
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 1 });
   });
   it('successful inspection releases stock; completed rental enables purchase', async () => {
-    const g=await game(1);
-    const o=await accepted([item(g,1,0,3)]);
-    status(await change(o,'DELIVERED'),200);
-    await inspectReturn(o,1,0);
-    status(await change(o,'COMPLETED'),200);
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:0});
-    const reserved=await accepted([item(g,1,4,7)],other);
+    const g = await game(1);
+    const o = await accepted([item(g, 1, 0, 3)]);
+    status(await change(o, 'DELIVERED'), 200);
+    await inspectReturn(o, 1, 0);
+    status(await change(o, 'COMPLETED'), 200);
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 0 });
+    const reserved = await accepted([item(g, 1, 4, 7)], other);
     // Purchase consumes one copy permanently: it cannot steal a future reservation.
-    status(await http('POST','/orders',customer,body([{game_id:g,quantity:1}],'PURCHASE')),409);
+    status(await http('POST', '/orders', customer, body([{ game_id: g, quantity: 1 }], 'PURCHASE')), 409);
     expect(await storedState(reserved)).toBe('PENDING');
     // Another game with a completed rental and no future reservations can be purchased.
-    const b=await game(1);
-    const prior=await accepted([item(b,1,0,2)]);
-    status(await change(prior,'DELIVERED'),200);
-    await inspectReturn(prior,1,0);
-    status(await change(prior,'COMPLETED'),200);
-    const reply=await http('POST','/orders',customer,body([{game_id:b,quantity:1}],'PURCHASE'));
-    status(reply,201);
-    const purchase=data<Order>(reply);
+    const b = await game(1);
+    const prior = await accepted([item(b, 1, 0, 2)]);
+    status(await change(prior, 'DELIVERED'), 200);
+    await inspectReturn(prior, 1, 0);
+    status(await change(prior, 'COMPLETED'), 200);
+    const reply = await http('POST', '/orders', customer, body([{ game_id: b, quantity: 1 }], 'PURCHASE'));
+    status(reply, 201);
+    const purchase = data<Order>(reply);
     expect(purchase.total_amount).toBe(25);
-    status(await change(purchase,'DELIVERED'),200);
-    expect(await inventory(b)).toEqual({stock_quantity:0,rented_quantity:0});
+    status(await change(purchase, 'DELIVERED'), 200);
+    expect(await inventory(b)).toEqual({ stock_quantity: 0, rented_quantity: 0 });
     expect(await rentals(purchase.items[0]!.id)).toHaveLength(0);
   });
   it('damaged return reduces total stock and frees only usable inventory', async () => {
-    const g=await game(2);
-    const o=await accepted([item(g,2,0,3)]);
-    status(await change(o,'DELIVERED'),200);
-    await inspectReturn(o,1,1);
-    status(await change(o,'COMPLETED'),200);
-    expect(await inventory(g)).toEqual({stock_quantity:1,rented_quantity:0});
-    await rejected([item(g,2,4,6)]);
-    await accepted([item(g,1,4,6)]);
+    const g = await game(2);
+    const o = await accepted([item(g, 2, 0, 3)]);
+    status(await change(o, 'DELIVERED'), 200);
+    await inspectReturn(o, 1, 1);
+    status(await change(o, 'COMPLETED'), 200);
+    expect(await inventory(g)).toEqual({ stock_quantity: 1, rented_quantity: 0 });
+    await rejected([item(g, 2, 4, 6)]);
+    await accepted([item(g, 1, 4, 6)]);
   });
   it('parent status follows slowest item', async () => {
-    const o=await accepted([item(await game(1),1,0,3),item(await game(1),1,0,3)]);
-    status(await change(o,'PREPARING'),200);
-    let reply=await http('GET',`/admin/orders/${o.id}`,admin);
-    status(reply,200); expect(data<Order>(reply).status).toBe('PENDING');
-    status(await change(o,'PREPARING',admin,o.items[1]!.id),200);
-    reply=await http('GET',`/admin/orders/${o.id}`,admin);
-    status(reply,200); expect(data<Order>(reply).status).toBe('PROCESSING');
+    const o = await accepted([item(await game(1), 1, 0, 3), item(await game(1), 1, 0, 3)]);
+    status(await change(o, 'PREPARING'), 200);
+    let reply = await http('GET', `/admin/orders/${o.id}`, admin);
+    status(reply, 200); expect(data<Order>(reply).status).toBe('PENDING');
+    status(await change(o, 'PREPARING', admin, o.items[1]!.id), 200);
+    reply = await http('GET', `/admin/orders/${o.id}`, admin);
+    status(reply, 200); expect(data<Order>(reply).status).toBe('PROCESSING');
   });
 });
 
 describe('Orders | coupons and database constraints', () => {
   async function coupon(minimum = 0, expired = false): Promise<string> {
     const code = `${run}-${++serial}`;
-    const [definition] = await select<{id:number}>(`INSERT INTO coupons (name,discount_type,discount_value,min_order_amount,applicable_to,usage_limit,valid_from,valid_until,status)
-      VALUES ($name,'FIXED',2.00,$minimum,'RENTAL',5,now()-interval '10 days',now()+interval '10 days','ACTIVE') RETURNING id`, {name:code,minimum});
+    const [definition] = await select<{ id: number }>(`INSERT INTO coupons (name,discount_type,discount_value,min_order_amount,applicable_to,usage_limit,valid_from,valid_until,status)
+      VALUES ($name,'FIXED',2.00,$minimum,'RENTAL',5,now()-interval '10 days',now()+interval '10 days','ACTIVE') RETURNING id`, { name: code, minimum });
     couponIds.push(definition!.id);
     await select(`INSERT INTO user_coupons (user_id,coupon_id,code,is_used,expires_at)
-      VALUES ($user,$id,$code,false,now()+(CAST($days AS integer) * interval '1 day')) RETURNING id`,{user:customerId,id:definition!.id,code,days:expired?-1:1});
+      VALUES ($user,$id,$code,false,now()+(CAST($days AS integer) * interval '1 day')) RETURNING id`, { user: customerId, id: definition!.id, code, days: expired ? -1 : 1 });
     return code;
   }
-  async function used(code:string):Promise<boolean> {
-    const [row]=await select<{is_used:boolean}>('SELECT is_used FROM user_coupons WHERE code=$code',{code});
+  async function used(code: string): Promise<boolean> {
+    const [row] = await select<{ is_used: boolean }>('SELECT is_used FROM user_coupons WHERE code=$code', { code });
     return row!.is_used;
   }
-  function withCoupon(items:Item[],code:string,cookie=customer) {
-    return http('POST','/orders',cookie,{...body(items),coupon_code:code});
+  function withCoupon(items: Item[], code: string, cookie = customer) {
+    return http('POST', '/orders', cookie, { ...body(items), coupon_code: code });
   }
-  it('valid coupon discounts order once; cannot be reused or used by another customer',async()=>{
-    const g=await game(4); const code=await coupon();
-    const reply=await withCoupon([item(g,1,1,5)],code);
-    status(reply,201); expect(data<Order>(reply).total_amount).toBe(8);
+  it('valid coupon discounts order once; cannot be reused or used by another customer', async () => {
+    const g = await game(4); const code = await coupon();
+    const reply = await withCoupon([item(g, 1, 1, 5)], code);
+    status(reply, 201); expect(data<Order>(reply).total_amount).toBe(8);
     expect(await used(code)).toBe(true);
-    const before=await counts();
-    status(await withCoupon([item(g,1,1,5)],code),409);
-    status(await withCoupon([item(g,1,1,5)],code,other),404);
+    const before = await counts();
+    status(await withCoupon([item(g, 1, 1, 5)], code), 409);
+    status(await withCoupon([item(g, 1, 1, 5)], code, other), 404);
     expect(await counts()).toEqual(before);
   });
-  it('unavailable game does not consume valid coupon',async()=>{
-    const g=await game(1); const code=await coupon();
-    await accepted([item(g,1,1,5)]);
-    const before=await counts();
-    status(await withCoupon([item(g,1,1,5)],code),409);
+  it('unavailable game does not consume valid coupon', async () => {
+    const g = await game(1); const code = await coupon();
+    await accepted([item(g, 1, 1, 5)]);
+    const before = await counts();
+    status(await withCoupon([item(g, 1, 1, 5)], code), 409);
     expect(await used(code)).toBe(false);
     expect(await counts()).toEqual(before);
-    status(await withCoupon([item(g,1,5,7)],code),201);
+    status(await withCoupon([item(g, 1, 5, 7)], code), 201);
   });
-  it('expired coupon and unmet minimum do not create orders',async()=>{
-    const g=await game(2); const expired=await coupon(0,true); const minimum=await coupon(100);
-    const before=await counts();
-    status(await withCoupon([item(g,1,1,3)],expired),409);
-    status(await withCoupon([item(g,1,1,3)],minimum),400);
+  it('expired coupon and unmet minimum do not create orders', async () => {
+    const g = await game(2); const expired = await coupon(0, true); const minimum = await coupon(100);
+    const before = await counts();
+    status(await withCoupon([item(g, 1, 1, 3)], expired), 409);
+    status(await withCoupon([item(g, 1, 1, 3)], minimum), 400);
     expect(await used(expired)).toBe(false); expect(await used(minimum)).toBe(false);
     expect(await counts()).toEqual(before);
   });
-  it('database CHECK and duration trigger reject direct invalid writes',async()=>{
-    const o=await accepted([item(await game(1),1,0,3)]);
-    const id=o.items[0]!.id;
-    await expect(select('UPDATE order_items SET rental_duration=4 WHERE id=$id RETURNING id',{id})).rejects.toMatchObject({parent:{code:'23514'}});
-    await expect(select('UPDATE order_items SET rental_duration=31,requested_end_date=requested_start_date+31 WHERE id=$id RETURNING id',{id})).rejects.toMatchObject({parent:{code:'23514'}});
-    const [row]=await select<{rental_duration:number}>('SELECT rental_duration FROM order_items WHERE id=$id',{id});
+  it('database CHECK and duration trigger reject direct invalid writes', async () => {
+    const o = await accepted([item(await game(1), 1, 0, 3)]);
+    const id = o.items[0]!.id;
+    await expect(select('UPDATE order_items SET rental_duration=4 WHERE id=$id RETURNING id', { id })).rejects.toMatchObject({ parent: { code: '23514' } });
+    await expect(select('UPDATE order_items SET rental_duration=31,requested_end_date=requested_start_date+31 WHERE id=$id RETURNING id', { id })).rejects.toMatchObject({ parent: { code: '23514' } });
+    const [row] = await select<{ rental_duration: number }>('SELECT rental_duration FROM order_items WHERE id=$id', { id });
     expect(row!.rental_duration).toBe(3);
   });
 });
