@@ -53,6 +53,13 @@ async function rows() {
     FROM verification_codes c JOIN users u ON u.id=c.user_id WHERE u.email=$email ORDER BY c.id`, { email });
 }
 
+async function account() {
+  const [user] = await sql<{ status: string; email_verified_at: Date | null }>(
+    'SELECT status, email_verified_at FROM users WHERE email=$email', { email },
+  );
+  return user;
+}
+
 async function until<T>(check: () => T | Promise<T>, description: string, timeout = 20_000): Promise<T> {
   const deadline = Date.now() + timeout;
   do {
@@ -76,6 +83,7 @@ async function register() {
   if (res.status === 201) ownedEmail = email;
   expect(res.status).toBe(201);
   expect(res.cookie).toBeUndefined();
+  expect(await account()).toEqual({ status: 'INACTIVE', email_verified_at: null });
 }
 
 async function ageCode(expired: boolean) {
@@ -148,6 +156,7 @@ describe('Auth OTP | real HTTP, PostgreSQL, Redis and SMTP', () => {
     const reply = await call('POST', 'verify-otp', { email, otp });
     expect(reply.status).toBe(200);
     expect(reply.cookie).toMatch(/^kart_nard\.sid=/);
+    expect(await account()).toEqual({ status: 'ACTIVE', email_verified_at: expect.any(Date) });
     expect((await call('GET', 'me', undefined, reply.cookie)).status).toBe(200);
     expect(await rows()).toHaveLength(0);
     expect((await call('POST', 'verify-otp', { email, otp })).status).toBe(400);
@@ -163,19 +172,22 @@ describe('Auth OTP | real HTTP, PostgreSQL, Redis and SMTP', () => {
     expect(await rows()).toHaveLength(1);
     await ageCode(true);
     expect((await call('POST', 'verify-otp', { email, otp: old })).status).toBe(400);
+    expect(await account()).toEqual({ status: 'INACTIVE', email_verified_at: null });
     expect((await call('POST', 'resend-otp', { email })).status).toBe(200);
     const fresh = await received(1);
     expect(fresh).not.toBe(old);
+    expect(await account()).toEqual({ status: 'INACTIVE', email_verified_at: null });
     expect((await rows())[0]?.invalidated_at).not.toBeNull();
     expect((await call('POST', 'verify-otp', { email, otp: old })).status).toBe(400);
     expect((await call('POST', 'verify-otp', { email, otp: fresh })).status).toBe(200);
+    expect(await account()).toEqual({ status: 'ACTIVE', email_verified_at: expect.any(Date) });
   });
 
   it('recovers a failed immediate enqueue on the real scheduled minute tick', async () => {
     const recovery = app!.get(SchedulerRegistry).getCronJob('otp-email-dispatch');
     expect(recovery.cronTime.source).toBe('0 * * * * *');
     await recovery.stop();
-        // Inject only the producer failure; recovery uses real Redis, worker and SMTP.
+    // Inject only the producer failure; recovery uses real Redis, worker and SMTP.
     const publish = vi.spyOn(queue, 'add').mockRejectedValueOnce(new Error('Intentional immediate enqueue failure'));
     try {
       await register();
@@ -203,6 +215,7 @@ describe('Auth OTP | real HTTP, PostgreSQL, Redis and SMTP', () => {
     for (let i = 0; i < 5; i++) expect((await call('POST', 'verify-otp', { email, otp: wrong })).status).toBe(400);
     const [code] = await rows();
     expect(code?.attempts).toBe(5);
+    expect(await account()).toEqual({ status: 'INACTIVE', email_verified_at: null });
     expect(code?.invalidated_at).not.toBeNull();
     expect((await call('POST', 'verify-otp', { email, otp })).status).toBe(400);
     expect((await call('POST', 'login', { email, password })).status).toBe(403);
@@ -219,6 +232,67 @@ describe('Auth OTP | real HTTP, PostgreSQL, Redis and SMTP', () => {
     const verified = await Promise.all([call('POST', 'verify-otp', { email, otp }), call('POST', 'verify-otp', { email, otp })]);
     expect(verified.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 400]);
     expect(verified.filter((r) => r.cookie)).toHaveLength(1);
+    expect(await account()).toEqual({ status: 'ACTIVE', email_verified_at: expect.any(Date) });
+  });
+
+  it('cannot reactivate a suspended unverified account using a valid OTP or resend', async () => {
+    await register();
+    const otp = await received();
+    await until(async () => (await rows())[0]?.delivery_payload === null, 'delivery acknowledged');
+    await ageCode(false);
+    await sql("UPDATE users SET status='SUSPENDED' WHERE email=$email RETURNING id", { email });
+    const verify = await call('POST', 'verify-otp', { email, otp });
+    expect(verify.status).toBe(400);
+    expect(verify.cookie).toBeUndefined();
+    expect((await call('POST', 'resend-otp', { email })).status).toBe(200);
+    expect(await rows()).toHaveLength(1);
+    expect(await account()).toEqual({ status: 'SUSPENDED', email_verified_at: null });
+    expect((await call('POST', 'login', { email, password })).status).toBe(403);
+  });
+
+  it('does not deliver a queued OTP after the account is suspended', async () => {
+    await queue.pause();
+    try {
+      await register();
+      const [code] = await rows();
+      if (!code) throw new Error('Missing verification row');
+      const jobId = `otp-${code.id}`;
+      await until(() => queue.getJob(jobId), 'queued OTP');
+      await sql("UPDATE users SET status='SUSPENDED' WHERE email=$email RETURNING id", { email });
+      await queue.resume();
+      await until(async () => !(await queue.getJob(jobId)), 'suspended job discarded');
+      expect(sink.messages.get(email) ?? []).toHaveLength(0);
+      expect(sink.attempts.get(email) ?? 0).toBe(0);
+      expect(await account()).toEqual({ status: 'SUSPENDED', email_verified_at: null });
+    } finally { await queue.resume(); }
+  });
+
+  it('does not reactivate an already verified inactive account through OTP', async () => {
+    await register();
+    const otp = await received();
+    expect((await call('POST', 'verify-otp', { email, otp })).status).toBe(200);
+    await sql("UPDATE users SET status='INACTIVE' WHERE email=$email RETURNING id", { email });
+    const verify = await call('POST', 'verify-otp', { email, otp });
+    expect(verify.status).toBe(400);
+    expect(verify.cookie).toBeUndefined();
+    expect((await call('POST', 'resend-otp', { email })).status).toBe(200);
+    expect(await rows()).toHaveLength(0);
+    expect(await account()).toEqual({ status: 'INACTIVE', email_verified_at: expect.any(Date) });
+    expect((await call('POST', 'login', { email, password })).status).toBe(403);
+  });
+
+  it('allows legacy active but unverified accounts to complete verification', async () => {
+    await register();
+    const old = await received();
+    await until(async () => (await rows())[0]?.delivery_payload === null, 'delivery acknowledged');
+    await sql("UPDATE users SET status='ACTIVE' WHERE email=$email RETURNING id", { email });
+    expect((await call('POST', 'login', { email, password })).status).toBe(403);
+    await ageCode(false);
+    expect((await call('POST', 'resend-otp', { email })).status).toBe(200);
+    const fresh = await received(1);
+    expect(fresh).not.toBe(old);
+    expect((await call('POST', 'verify-otp', { email, otp: fresh })).status).toBe(200);
+    expect(await account()).toEqual({ status: 'ACTIVE', email_verified_at: expect.any(Date) });
   });
 
   it('retries a transient SMTP error through the real worker without creating another code', async () => {
