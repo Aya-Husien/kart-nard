@@ -60,7 +60,7 @@ export class AuthService {
             password,
             phone: dto.phone,
             role_id: role.id,
-            status: UserStatus.ACTIVE,
+            status: UserStatus.INACTIVE,
             email_verified_at: null,
           },
           { transaction },
