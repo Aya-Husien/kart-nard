@@ -12,7 +12,7 @@ import { hash, verify, argon2id } from 'argon2';
 import { User } from '../users/models/user.model.js';
 import { Role } from '../roles/models/role.model.js';
 import { VerificationService } from './verification.service.js';
-import { MailService } from './mail.service.js';
+import { OtpDeliveryService } from './otp/otp-delivery.service.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
 import { UserStatus } from '../users/enums/user-status.enum.js';
@@ -24,16 +24,13 @@ export class AuthService {
     @InjectModel(User) private readonly users: typeof User,
     @InjectModel(Role) private readonly roles: typeof Role,
     private readonly verification: VerificationService,
-    private readonly mail: MailService,
+    private readonly delivery: OtpDeliveryService,
   ) {}
 
   async register(dto: RegisterDto) {
-    const skipVerification =
-      process.env.NODE_ENV === 'development' &&
-      process.env.SKIP_EMAIL_VERIFICATION === 'true';
-
     const existingUser = await this.users.findOne({
       where: { email: dto.email },
+      attributes: ['id'],
     });
 
     if (existingUser) {
@@ -43,9 +40,10 @@ export class AuthService {
     const password = await hash(dto.password, { type: argon2id });
 
     try {
-      const result = await this.sequelize.transaction(async (transaction) => {
+      const codeId = await this.sequelize.transaction(async (transaction) => {
         const role = await this.roles.findOne({
           where: { name: 'CUSTOMER' },
+          attributes: ['id'],
           transaction,
         });
 
@@ -63,41 +61,20 @@ export class AuthService {
             phone: dto.phone,
             role_id: role.id,
             status: UserStatus.ACTIVE,
-            email_verified_at: skipVerification ? new Date() : null,
+            email_verified_at: null,
           },
           { transaction },
         );
 
-        const otp = skipVerification
-          ? null
-          : await this.verification.issue(user.id, transaction);
-
-        return {
-          otp,
-          user: {
-            id: user.id,
-            name: user.name,
-            role: role.name,
-          },
-        };
+        return this.verification.issue(user.id, transaction);
       });
 
-      if (result.otp) {
-        await this.mail.sendVerificationCode(dto.email, result.otp);
-
-        return {
-          message: 'Registration successful. Check your email.',
-          user: null,
-        };
-      }
+      // Publish only after the managed transaction commits successfully.
+      this.delivery.enqueueNow(codeId);
 
       return {
-        message: 'Registration successful',
-        user: {
-          id: result.user.id,
-          name: result.user.name,
-          role: result.user.role,
-        },
+        message: 'Registration successful. Check your email.',
+        user: null,
       };
     } catch (error) {
       if (error instanceof UniqueConstraintError) {
