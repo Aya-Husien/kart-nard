@@ -26,7 +26,7 @@ export class OtpEmailProcessor extends WorkerHost {
       FROM users AS u WHERE code.id = $codeId AND u.id = code.user_id
         AND code.type = 'EMAIL_VERIFICATION' AND code.used_at IS NULL AND code.invalidated_at IS NULL
         AND code.expires_at > now() AND code.attempts < $maxVerificationAttempts AND code.delivery_payload IS NOT NULL
-        AND code.delivery_attempts < $maxAttempts AND u.status = 'ACTIVE' AND u.email_verified_at IS NULL
+        AND code.delivery_attempts < $maxAttempts AND u.status IN ('INACTIVE', 'ACTIVE') AND u.email_verified_at IS NULL
       RETURNING code.user_id, code.code_hash, code.delivery_payload, code.delivery_attempts, u.email
     `, { bind: { codeId, maxAttempts: OTP_DELIVERY_ATTEMPTS, maxVerificationAttempts: OTP_MAX_ATTEMPTS }, type: QueryTypes.SELECT });
     if (!row) return;

@@ -40,13 +40,16 @@ export class VerificationService {
     return code.id;
   }
 
+  // ACTIVE + unverified is accepted only for accounts created before the status fix.
+  // Verified inactive accounts and suspended accounts are never activated by OTP.
   async resend(email: string) {
     const codeId = await this.sequelize.transaction(async (transaction) => {
       const user = await this.users.findOne({
         where: { email }, attributes: ['id', 'email_verified_at', 'status'],
         transaction, lock: transaction.LOCK.UPDATE,
       });
-      if (!user || user.email_verified_at || user.status !== UserStatus.ACTIVE) return;
+      if (!user || user.email_verified_at ||
+          (user.status !== UserStatus.INACTIVE && user.status !== UserStatus.ACTIVE)) return;
       const latest = await this.codes.findOne({
         where: { user_id: user.id, type: OTP_PURPOSE }, attributes: ['code_hash', 'created_at'],
         order: [['created_at', 'DESC'], ['id', 'DESC']], transaction,
@@ -64,7 +67,8 @@ export class VerificationService {
         where: { email }, attributes: ['id', 'status', 'email_verified_at'],
         transaction, lock: transaction.LOCK.UPDATE,
       });
-      if (!user || user.email_verified_at || user.status !== UserStatus.ACTIVE) return null;
+      if (!user || user.email_verified_at ||
+          (user.status !== UserStatus.INACTIVE && user.status !== UserStatus.ACTIVE)) return null;
       const code = await this.codes.findOne({
         where: { user_id: user.id, type: OTP_PURPOSE, used_at: null, invalidated_at: null },
         attributes: ['id', 'code_hash', 'expires_at', 'attempts'], transaction, lock: transaction.LOCK.UPDATE,
@@ -78,7 +82,7 @@ export class VerificationService {
         }, { transaction });
         return null; // Commit the failed attempt before throwing outside the transaction.
       }
-      await user.update({ email_verified_at: new Date() }, { transaction });
+      await user.update({ status: UserStatus.ACTIVE, email_verified_at: new Date() }, { transaction });
       await code.destroy({ transaction });
       return user.id;
     });
