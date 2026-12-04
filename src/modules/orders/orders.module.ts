@@ -19,12 +19,14 @@ import { OrderQueryService } from './services/order-query.service.js';
 import { OrderStatusService } from './services/order-status.service.js';
 import { AdminReturnInspectionsController } from './return-inspections/admin-return-inspections.controller.js';
 import { ReturnInspectionService } from './return-inspections/return-inspection.service.js';
+import { RentalRemindersModule } from '../rental-reminders/rental-reminders.module.js';
 
 @Module({
   imports: [
     AuthModule,
     SubscriptionsModule,
     SequelizeModule.forFeature([Order, OrderItem]),
+    RentalRemindersModule,
   ],
   controllers: [
     OrdersController,

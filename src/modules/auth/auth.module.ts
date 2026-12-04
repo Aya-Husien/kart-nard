@@ -30,6 +30,6 @@ import { isolatedOtpTestDatabase, otpTestQueueOptions, OTP_QUEUE } from './otp/o
   ],
   controllers: [AuthController],
   providers: [AuthService, VerificationService, MailService, SessionGuard, OtpCrypto, OtpDeliveryService, OtpEmailProcessor],
-  exports: [AuthService, SessionGuard],
+  exports: [AuthService, SessionGuard, MailService],
 })
-export class AuthModule {}
+export class AuthModule { }
