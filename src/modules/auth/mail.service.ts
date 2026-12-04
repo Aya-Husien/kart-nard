@@ -31,8 +31,14 @@ export class MailService {
   private readonly from = this.testMode ? 'otp-test@example.com' : required('MAIL_FROM');
   private readonly options = transportOptions(this.testMode);
 
-  private async createTransport() {
-    if (this.testMode) return nodemailer.createTransport(this.options);
+  private async createTransport(reminder = false) {
+    if (this.testMode) {
+      if (!reminder) return nodemailer.createTransport(this.options);
+      // Dedicated local SMTP sink; never reuse OTP tests' port or real credentials.
+      const port = Number(process.env.RENTAL_REMINDER_E2E_SMTP_PORT ?? 0);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid reminder test SMTP port');
+      return nodemailer.createTransport({ ...this.options, port });
+    }
 
     // Use the OS resolver, not Nodemailer's DNS resolver (which can time out on VPNs).
     // Resolve on each delivery attempt so SMTP address changes do not leave a stale IP.
@@ -43,6 +49,20 @@ export class MailService {
       host: address,
       tls: { servername: hostname, rejectUnauthorized: true },
     });
+  }
+
+  async sendRentalReminder(email: string, subject: string, text: string): Promise<void> {
+    try {
+      const transporter = await this.createTransport(true);
+      try {
+        const info = await transporter.sendMail({ from: this.from, to: email, subject, text });
+        if (!info.accepted.length) throw new Error('SMTP rejected recipient');
+      } finally {
+        transporter.close();
+      }
+    } catch {
+      throw new Error('Rental reminder SMTP delivery failed');
+    }
   }
 
   async sendVerificationCode(email: string, otp: string): Promise<void> {

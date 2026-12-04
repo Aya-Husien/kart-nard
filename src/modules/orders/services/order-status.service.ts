@@ -14,6 +14,7 @@ import { deriveOrderStatus, pendingStatuses } from '../order-policy.js';
 import { OrdersRepository } from '../repositories/orders.repository.js';
 import { validateId } from '../validators/order.validator.js';
 import { OrderInventoryService } from './order-inventory.service.js';
+import { ReminderService } from '../../rental-reminders/reminder.service.js';
 
 @Injectable()
 export class OrderStatusService {
@@ -22,6 +23,7 @@ export class OrderStatusService {
     private readonly repository: OrdersRepository,
     private readonly inventory: OrderInventoryService,
     private readonly subscriptions: SubscriptionsRepository,
+    private readonly reminders: ReminderService,
   ) { }
 
   async updateItemStatus(
@@ -130,6 +132,10 @@ export class OrderStatusService {
           status,
           transaction,
         );
+
+        if (status === OrderItemStatus.DELIVERING) {
+          await this.reminders.onDelivering(item.id, transaction);
+        }
 
         const orderStatus = deriveOrderStatus(
           await this.repository.itemStatuses(orderId, transaction),
