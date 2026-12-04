@@ -42,5 +42,14 @@ export class VerificationCode extends Model {
   @Column({ type: DataType.INTEGER, allowNull: false, defaultValue: 0 })
   declare attempts: number;
 
+  @Column(DataType.TEXT)
+  declare delivery_payload: string | null;
+
+  @Column(DataType.DATE)
+  declare delivery_next_at: Date | null;
+
+  @Column({ type: DataType.INTEGER, allowNull: false, defaultValue: 0 })
+  declare delivery_attempts: number;
+
   declare created_at: Date;
 }

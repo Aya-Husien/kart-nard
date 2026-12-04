@@ -55,29 +55,22 @@ export class AuthController {
     private readonly verification: VerificationService,
   ) {}
 
-  @ApiOperation({ summary: 'Register a customer and send an email OTP' })
+  @ApiOperation({ summary: 'Register a customer and queue a 15-minute email OTP' })
   @ApiBody({ type: RegisterDto })
   @ApiCreatedResponse({
     type: ApiResponseDto,
-    description: 'Account created; check your email',
+    description: 'Unverified account created; OTP queued; no authenticated session',
   })
   @ApiBadRequestResponse({ description: 'Invalid registration data' })
   @ApiConflictResponse({ description: 'Email already registered' })
   @ApiForbiddenResponse({ description: 'CSRF validation failed' })
-  @ApiCreatedResponse({ type: ApiResponseDto })
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  async register(@Body() dto: RegisterDto, @Req() req: Request) {
-    const result = await this.auth.register(dto);
-
-    if (result.user) {
-      await this.createSession(req, result.user.id);
-    }
-
-    return result;
+  register(@Body() dto: RegisterDto) {
+    return this.auth.register(dto);
   }
 
-  @ApiOperation({ summary: 'Verify the email using a six-digit OTP' })
+  @ApiOperation({ summary: 'Verify email with OTP and create a server-side session' })
   @ApiBody({ type: VerifyOtpDto })
   @ApiOkResponse({ type: ApiResponseDto })
   @ApiBadRequestResponse({
@@ -87,8 +80,10 @@ export class AuthController {
   @Post('verify-otp')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  verifyOtp(@Body() dto: VerifyOtpDto) {
-    return this.verification.verify(dto.email, dto.otp);
+  async verifyOtp(@Body() dto: VerifyOtpDto, @Req() req: Request) {
+    const userId = await this.verification.verify(dto.email, dto.otp);
+    await this.createSession(req, userId);
+    return { message: 'Email verified successfully' };
   }
 
   @ApiOperation({ summary: 'Request another email verification code' })
