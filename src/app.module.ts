@@ -16,6 +16,7 @@ import { PackagesModule } from './modules/packages/packages.module.js';
 import { StatisticsModule } from './modules/statistics/statistics.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
+import { AssistantModule } from './modules/assistant/assistant.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { CouponsModule } from './modules/coupons/coupons.module.js';
     StatisticsModule,
     ScheduleModule.forRoot(),
     CouponsModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [AppService],
