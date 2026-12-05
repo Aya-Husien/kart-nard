@@ -48,7 +48,7 @@ export class GeminiClient {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           ...(tools.length ? { tools: [{ functionDeclarations: tools }] } : {}),
-          generationConfig: { temperature: 0.4, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS },
+          generationConfig: { maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS },
         }),
       });
     } catch (error) {
