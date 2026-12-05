@@ -60,12 +60,34 @@ export class PendingActionDto {
   summary!: object;
 }
 
+export class GameCardDto {
+  @ApiProperty() game_id!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Main picture (absolute URL) or null' }) image_url!: string | null;
+  @ApiProperty({ description: "The assistant's one line on why it fits (max 60 characters)" }) reason!: string;
+  @ApiProperty({ example: '15000.00' }) rental_price_per_day!: string;
+  @ApiProperty({ example: '90000.00' }) purchase_price!: string;
+  @ApiProperty({ description: 'Copies available now (always > 0 here)' }) available_quantity!: number;
+  @ApiProperty() min_players!: number;
+  @ApiProperty() max_players!: number;
+  @ApiProperty() play_duration_minutes!: number;
+  @ApiProperty() min_age!: number;
+  @ApiProperty({ enum: ['EASY', 'MEDIUM', 'HARD'] }) level_game!: string;
+}
+
 export class ChatResponseDto {
   @ApiProperty()
   reply!: string;
 
   @ApiPropertyOptional({ type: () => PendingActionDto, description: 'Present when an order is waiting for the confirm button' })
   pending_action?: PendingActionDto;
+
+  @ApiPropertyOptional({
+    type: () => GameCardDto,
+    isArray: true,
+    description: 'Present when the assistant recommended games: show them as cards under the reply (1-3, best first). Read from the database, never typed by the model.',
+  })
+  games?: GameCardDto[];
 }
 
 export class DraftActionDto {

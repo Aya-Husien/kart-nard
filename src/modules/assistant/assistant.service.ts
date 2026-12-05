@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { PendingAction } from './actions/order-summary.js';
+import type { GameCard } from './game-card.js';
 import { AuthService } from '../auth/auth.service.js';
 import {
   MAX_REPLY_CHARS,
@@ -17,7 +18,15 @@ export interface ChatResult {
   reply: string;
   /** An order waiting for the customer's confirm button, if the assistant prepared one this turn. */
   pending_action?: PendingAction;
+  /** Games the assistant recommended this turn (show_games), for the frontend to show as cards. */
+  games?: GameCard[];
 }
+
+/** What the tools left for the frontend this turn: the confirm button and the game cards. */
+const extras = (ctx: ToolContext): Omit<ChatResult, 'reply'> => ({
+  ...(ctx.pending ? { pending_action: ctx.pending } : {}),
+  ...(ctx.cards?.length ? { games: ctx.cards } : {}),
+});
 
 @Injectable()
 export class AssistantService {
@@ -60,7 +69,7 @@ export class AssistantService {
       const toolCalls = parts.filter((p) => p.functionCall);
       if (!toolCalls.length) {
         const text = cleanText(parts.map((p) => p.text ?? '').join(''), MAX_REPLY_CHARS);
-        return { reply: text || REFUSAL_FALLBACK, ...(ctx.pending ? { pending_action: ctx.pending } : {}) };
+        return { reply: text || REFUSAL_FALLBACK, ...extras(ctx) };
       }
 
       // Keep the model turn exactly as returned (thought signatures must round-trip).
@@ -83,7 +92,7 @@ export class AssistantService {
       contents.push({ role: 'user', parts: responses });
     }
     this.logger.warn('Tool round limit reached');
-    return { reply: REFUSAL_FALLBACK, ...(ctx.pending ? { pending_action: ctx.pending } : {}) };
+    return { reply: REFUSAL_FALLBACK, ...extras(ctx) };
   }
 
   /** Personal tools are offered only to an active, verified customer session. */

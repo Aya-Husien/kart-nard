@@ -10,8 +10,15 @@ import type { OrderQueryDto } from '../orders/dto/order-query.dto.js';
 import type { GameQueryDto } from '../games/dto/game-query.dto.js';
 import { OrderActionsService } from './actions/order-actions.service.js';
 import type { PendingAction } from './actions/order-summary.js';
+import type { GameCard } from './game-card.js';
 import type { GeminiToolDeclaration } from './gemini.client.js';
-import { MAX_GAMES_IN_RESULT, MAX_ORDERS_IN_RESULT, MIN_POPULAR_ORDERS } from './assistant.constants.js';
+import {
+  MAX_CARD_REASON_CHARS,
+  MAX_GAME_CARDS,
+  MAX_GAMES_IN_RESULT,
+  MAX_ORDERS_IN_RESULT,
+  MIN_POPULAR_ORDERS,
+} from './assistant.constants.js';
 import { cleanDataText, enumArg, intArg, numArg } from './input-guard.js';
 
 /** Who is asking. `userId` comes from the server session only; the model can never set it. */
@@ -19,6 +26,8 @@ export interface ToolContext {
   userId?: number;
   /** Set by prepare_order; returned to the frontend next to the reply so it can show the confirm button. */
   pending?: PendingAction;
+  /** Set by show_games; returned to the frontend next to the reply as game cards. */
+  cards?: GameCard[];
 }
 
 type Args = Record<string, unknown>;
@@ -63,6 +72,26 @@ const PUBLIC_TOOLS: GeminiToolDeclaration[] = [
     }),
   },
   { name: 'get_top_rated_games', description: 'Best rated games with average rating and review count.', parameters: obj({}) },
+  {
+    name: 'show_games',
+    description:
+      'Show the 1-3 games you recommend as cards under your reply (picture, rental price, stock and a rent button, all read from the database). ' +
+      'Call it whenever you recommend or talk about specific games, after search_games or another game tool, best game first. ' +
+      'Then do not repeat prices or stock in your text.',
+    parameters: {
+      ...obj({
+        items: {
+          type: 'ARRAY',
+          description: '1-3 games, best first',
+          items: obj({
+            game_id: T('INTEGER', 'Game id from a game tool result'),
+            reason: T('STRING', "Why it fits this customer, at most 60 characters, in the customer's language"),
+          }),
+        },
+      }),
+      required: ['items'],
+    },
+  },
   {
     name: 'get_packages',
     description: 'Active subscription packages with price and games per week.',
@@ -135,6 +164,7 @@ export class AssistantToolsService {
         case 'get_popular_games': return await this.popularGames(args);
         case 'get_top_rated_games': return await this.topRated();
         case 'get_packages': return await this.listPackages(args);
+        case 'show_games': return await this.showGames(args, ctx);
         case 'get_my_orders': return await this.myOrders(args, ctx);
         case 'prepare_order': return await this.prepareOrder(args, ctx);
         default: return { error: 'unknown_tool' };
@@ -181,6 +211,49 @@ export class AssistantToolsService {
       min_players: g.min_players,
       max_players: g.max_players,
       play_duration_minutes: g.play_duration_minutes,
+    };
+  }
+
+  /**
+   * Turns the model's picks into cards for the frontend. Only the ids and the short reason come
+   * from the model; everything else is read again from the database. Unknown, inactive and
+   * out-of-stock games are dropped. A second call replaces the first one's cards.
+   */
+  private async showGames(a: Args, ctx: ToolContext): Promise<Result> {
+    const picks = new Map<number, string>();
+    for (const item of Array.isArray(a.items) ? a.items : []) {
+      if (!item || typeof item !== 'object') continue;
+      const id = intArg((item as Args).game_id, 1, 2_147_483_647);
+      if (id === undefined || picks.has(id)) continue;
+      picks.set(id, [...cleanDataText((item as Args).reason)].slice(0, MAX_CARD_REASON_CHARS).join('').trim());
+      if (picks.size === MAX_GAME_CARDS) break;
+    }
+    if (!picks.size) return { error: 'invalid_game_ids' };
+
+    const found = await Promise.all([...picks.keys()].map((id) => this.games.findOne(id).catch(() => null)));
+    const cards: GameCard[] = [];
+    for (const g of found) {
+      if (!g || g.status !== 'ACTIVE' || !(g.available_quantity > 0)) continue;
+      const image = (g.media ?? []).find((m) => m.media_type === 'IMAGE');
+      cards.push({
+        game_id: g.id,
+        name: cleanDataText(g.name),
+        image_url: image?.url ?? null,
+        reason: picks.get(g.id) ?? '',
+        rental_price_per_day: g.rental_price_per_day,
+        purchase_price: g.purchase_price,
+        available_quantity: g.available_quantity,
+        min_players: g.min_players,
+        max_players: g.max_players,
+        play_duration_minutes: g.play_duration_minutes,
+        min_age: g.min_age,
+        level_game: g.level_game,
+      });
+    }
+    ctx.cards = cards;
+    return {
+      shown: cards.map((c) => c.name),
+      ...(cards.length < picks.size ? { not_shown: 'Some games are missing or out of stock. Do not recommend them.' } : {}),
     };
   }
 

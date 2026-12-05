@@ -22,6 +22,7 @@ describe('system prompt', () => {
     expect(prompt).toContain('كيف ترشّح لعبة');
     expect(prompt).toContain('اسمك كريم');
     expect(prompt).toContain('replace_pending=true');
+    expect(prompt).toContain('show_games');
     expect(prompt).toContain('لا تذكر خطوات التسجيل');
     expect(prompt).toContain('ما عندي معلومة');
     expect(prompt).toContain('2026-12-05');

@@ -159,6 +159,80 @@ describe('AssistantToolsService', () => {
     });
   });
 
+  describe('show_games', () => {
+    const detail = (over: Record<string, unknown> = {}) => ({
+      ...card(),
+      media: [
+        { id: 1, url: 'https://cdn/x.mp4', media_type: 'VIDEO', is_primary: false },
+        { id: 2, url: 'https://cdn/catan.png', media_type: 'IMAGE', is_primary: true },
+      ],
+      ...over,
+    });
+
+    it('is offered to everyone (it reads only public game data)', () => {
+      expect(tools.declarations({}).map((d) => d.name)).toContain('show_games');
+    });
+
+    it('builds the cards from the database, not from the model, in the model\'s order', async () => {
+      games.findOne.mockImplementation(async (id: number) =>
+        detail({ id, name: `Game ${id}`, rental_price_per_day: '15000.00', available_quantity: id }),
+      );
+      const ctx: { cards?: Record<string, unknown>[] } = {};
+      const res = await tools.execute(
+        'show_games',
+        { items: [{ game_id: 3, reason: 'ضحك', rental_price_per_day: '1.00', name: 'FAKE' }, { game_id: 2, reason: 'سريعة' }] },
+        ctx,
+      );
+      expect(res).toEqual({ shown: ['Game 3', 'Game 2'] });
+      expect(ctx.cards).toEqual([
+        {
+          game_id: 3, name: 'Game 3', image_url: 'https://cdn/catan.png', reason: 'ضحك', rental_price_per_day: '15000.00',
+          purchase_price: '30.00', available_quantity: 3, min_players: 3, max_players: 4, play_duration_minutes: 60,
+          min_age: 10, level_game: 'MEDIUM',
+        },
+        expect.objectContaining({ game_id: 2, reason: 'سريعة' }),
+      ]);
+    });
+
+    it('keeps at most 3 distinct valid ids and cuts the reason to 60 characters on one line', async () => {
+      games.findOne.mockImplementation(async (id: number) => detail({ id }));
+      const ctx: { cards?: { game_id: number; reason: string }[] } = {};
+      await tools.execute(
+        'show_games',
+        { items: [{ game_id: 1, reason: `a\n\nb ${'x'.repeat(200)}` }, { game_id: 1 }, { game_id: '2; drop' }, { game_id: 4 }, { game_id: 5 }, { game_id: 6 }] },
+        ctx,
+      );
+      expect(games.findOne.mock.calls.map((c: unknown[]) => c[0])).toEqual([1, 4, 5]);
+      expect(ctx.cards!.map((c) => c.game_id)).toEqual([1, 4, 5]);
+      expect(ctx.cards![0]!.reason.length).toBeLessThanOrEqual(60);
+      expect(ctx.cards![0]!.reason).not.toContain('\n');
+      expect(ctx.cards![1]!.reason).toBe('');
+    });
+
+    it('drops missing, inactive and out-of-stock games and tells the model not to mention them', async () => {
+      games.findOne.mockImplementation(async (id: number) => {
+        if (id === 1) throw new NotFoundException();
+        if (id === 2) return detail({ id, status: 'INACTIVE' });
+        if (id === 3) return detail({ id, available_quantity: 0 });
+        return detail({ id, media: [] });
+      });
+      const ctx: { cards?: { game_id: number; image_url: unknown }[] } = {};
+      const res = await tools.execute('show_games', { items: [1, 3, 4].map((game_id) => ({ game_id })) }, ctx);
+      expect(ctx.cards!.map((c) => c.game_id)).toEqual([4]);
+      expect(ctx.cards![0]!.image_url).toBeNull();
+      expect(res).toMatchObject({ shown: ['Catan'], not_shown: expect.any(String) });
+      await tools.execute('show_games', { items: [{ game_id: 2 }, { game_id: 4 }] }, ctx);
+      expect(ctx.cards!.map((c) => c.game_id)).toEqual([4]);
+    });
+
+    it('refuses a call with no valid id and shows nothing', async () => {
+      const ctx: { cards?: unknown[] } = {};
+      expect(await tools.execute('show_games', { items: 'all' }, ctx)).toEqual({ error: 'invalid_game_ids' });
+      expect(ctx.cards).toBeUndefined();
+      expect(games.findOne).not.toHaveBeenCalled();
+    });
+  });
+
   it('reports an internal failure as a generic error without leaking details', async () => {
     games.findAll.mockRejectedValue(new Error('connection to db-prod.internal refused'));
     expect(await tools.execute('search_games', {}, {})).toEqual({ error: 'temporarily_unavailable' });

@@ -2,9 +2,12 @@
 export const MAX_MESSAGE_CHARS = 800;
 export const MAX_HISTORY_MESSAGES = 10;
 export const MAX_HISTORY_TOTAL_CHARS = 5000;
-/** One model call per round; a round may ask for several tools. */
-export const MAX_TOOL_ROUNDS = 4;
-export const MAX_TOOL_CALLS = 6;
+/** One model call per round; a round may ask for several tools. One round more than before for show_games. */
+export const MAX_TOOL_ROUNDS = 5;
+export const MAX_TOOL_CALLS = 8;
+/** Game cards under one reply (show_games). */
+export const MAX_GAME_CARDS = 3;
+export const MAX_CARD_REASON_CHARS = 60;
 export const MAX_REPLY_CHARS = 2000;
 export const MAX_TOOL_TEXT_CHARS = 300;
 export const MAX_GAMES_IN_RESULT = 8;
