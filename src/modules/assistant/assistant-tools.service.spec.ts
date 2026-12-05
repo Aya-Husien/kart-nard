@@ -64,6 +64,15 @@ describe('AssistantToolsService', () => {
         still_needed: ['address'],
       });
     });
+    it('re-shows the waiting order to the frontend and tells the model not to prepare another', async () => {
+      const pending = { draft_id: 'old', expires_in_seconds: 400, summary: {} };
+      actions.prepare.mockResolvedValue({ ok: false, has_pending_order: true, user_message: 'لسا عندك طلب معلّق', pending });
+      const ctx: { userId: number; pending?: unknown } = { userId: 7 };
+      const res = await tools.execute('prepare_order', {}, ctx);
+      expect(ctx.pending).toBe(pending);
+      expect(res).toEqual({ ok: false, user_message: 'لسا عندك طلب معلّق', has_pending_order: true });
+      expect(JSON.stringify(res)).not.toContain('old');
+    });
     it('offers no tool that takes a user id even with prepare_order', () => {
       for (const d of tools.declarations({ userId: 1 })) expect(JSON.stringify(d.parameters ?? {})).not.toMatch(/user_?id|email/i);
     });

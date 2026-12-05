@@ -14,7 +14,7 @@ import { OrderPricingService } from '../../orders/services/order-pricing.service
 import { validateCreate } from '../../orders/validators/order.validator.js';
 import { cleanText, enumArg, intArg } from '../input-guard.js';
 import { DraftStore, DraftStoreUnavailable, DRAFT_TTL_SECONDS, type OrderDraft } from './draft.store.js';
-import { BUSY_MESSAGE, friendlyMessage, GENERIC_FAILURE } from './friendly-errors.js';
+import { BUSY_MESSAGE, friendlyMessage, GENERIC_FAILURE, PENDING_ORDER_MESSAGE } from './friendly-errors.js';
 import type { OrderSummary, PendingAction } from './order-summary.js';
 
 const MAX_ITEMS = 7;
@@ -25,6 +25,8 @@ type Args = Record<string, unknown>;
 
 export interface PrepareResult {
   ok: boolean;
+  /** True when the customer must first confirm or cancel an order they already prepared. */
+  has_pending_order?: boolean;
   /** Friendly text the model passes on to the customer (never a raw error). */
   user_message?: string;
   /** Facts the model must still ask the customer for. */
@@ -63,6 +65,14 @@ export class OrderActionsService {
    * transaction that is always rolled back, then keeps it as a draft for the confirm button.
    */
   async prepare(userId: number, args: Args): Promise<PrepareResult> {
+    // One pending order per customer: finish (confirm/cancel) the previous one first.
+    try {
+      const existing = await this.drafts.peek(userId);
+      if (existing) return this.alreadyPending(existing.draft, existing.expires_in_seconds);
+    } catch {
+      return { ok: false, user_message: BUSY_MESSAGE };
+    }
+
     const parsed = this.parse(args);
     if ('error' in parsed) return { ok: false, user_message: parsed.error, missing: parsed.missing };
     const dto = parsed.dto;
@@ -80,6 +90,13 @@ export class OrderActionsService {
       validateCreate(dto);
       const summary = await this.quote(userId, dto, names);
       const draft = await this.drafts.save(userId, dto, summary);
+      if (!draft) {
+        // Another request saved a draft for this customer while we were checking.
+        const winner = await this.drafts.peek(userId);
+        return winner
+          ? this.alreadyPending(winner.draft, winner.expires_in_seconds)
+          : { ok: false, user_message: BUSY_MESSAGE };
+      }
       return {
         ok: true,
         summary,
@@ -90,6 +107,16 @@ export class OrderActionsService {
       this.log('prepare', error);
       return { ok: false, user_message: friendlyMessage(error, names) };
     }
+  }
+
+  /** Shows the waiting draft again (so the frontend can render its buttons) instead of making a new one. */
+  private alreadyPending(draft: OrderDraft, expiresIn: number): PrepareResult {
+    return {
+      ok: false,
+      has_pending_order: true,
+      user_message: PENDING_ORDER_MESSAGE,
+      pending: { draft_id: draft.draft_id, expires_in_seconds: expiresIn, summary: draft.summary },
+    };
   }
 
   /** Runs only when the customer presses the confirm button. Uses the stored draft, never model text. */

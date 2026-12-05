@@ -8,7 +8,9 @@ export const DRAFT_TTL_SECONDS = 600;
 
 /** The small slice of ioredis the store needs (so tests can pass a fake). */
 export interface RedisLike {
-  set(key: string, value: string, mode: 'EX', seconds: number): Promise<unknown>;
+  /** `set(key, value, 'EX', seconds)` or, to refuse overwriting, `set(key, value, 'EX', seconds, 'NX')` (resolves null when the key exists). */
+  set(key: string, value: string, mode: 'EX', seconds: number, nx?: 'NX'): Promise<unknown>;
+  ttl(key: string): Promise<number>;
   get(key: string): Promise<string | null>;
   del(key: string): Promise<unknown>;
   multi(): { get(key: string): unknown; del(key: string): unknown; exec(): Promise<[Error | null, unknown][] | null> };
@@ -38,15 +40,31 @@ export class DraftStore implements OnModuleDestroy {
     return `assistant:order-draft:${userId}`;
   }
 
-  /** Saves (replacing any previous draft of the same user) and returns the new draft id. */
-  async save(userId: number, order: CreateOrderDto, summary: OrderSummary): Promise<OrderDraft> {
+  /**
+   * Saves a new draft only if the customer has no pending one (one draft per customer).
+   * Returns null when another draft is already waiting for confirmation.
+   */
+  async save(userId: number, order: CreateOrderDto, summary: OrderSummary): Promise<OrderDraft | null> {
     const draft: OrderDraft = { draft_id: randomUUID(), order, summary };
     try {
-      await this.redis.set(this.key(userId), JSON.stringify(draft), 'EX', DRAFT_TTL_SECONDS);
+      const saved = await this.redis.set(this.key(userId), JSON.stringify(draft), 'EX', DRAFT_TTL_SECONDS, 'NX');
+      return saved ? draft : null;
     } catch (error) {
-      this.fail('save', error);
+      return this.fail('save', error);
     }
-    return draft;
+  }
+
+  /** The customer's pending draft (if any) and how many seconds it still has. */
+  async peek(userId: number): Promise<{ draft: OrderDraft; expires_in_seconds: number } | null> {
+    try {
+      const key = this.key(userId);
+      const draft = this.parse(await this.redis.get(key));
+      if (!draft) return null;
+      const ttl = await this.redis.ttl(key);
+      return { draft, expires_in_seconds: ttl > 0 ? ttl : DRAFT_TTL_SECONDS };
+    } catch (error) {
+      return this.fail('peek', error);
+    }
   }
 
   /**

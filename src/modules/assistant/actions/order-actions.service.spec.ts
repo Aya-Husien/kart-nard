@@ -32,6 +32,7 @@ describe('OrderActionsService', () => {
     coupons = { apply: vi.fn() };
     drafts = {
       save: vi.fn().mockResolvedValue({ draft_id: 'd-1' }),
+      peek: vi.fn().mockResolvedValue(null),
       take: vi.fn(), restore: vi.fn(), discard: vi.fn(),
     };
     service = new OrderActionsService(db, games, orders, inventory, pricing, coupons, drafts);
@@ -96,6 +97,34 @@ describe('OrderActionsService', () => {
 
     it('answers "try again" when Redis is down', async () => {
       drafts.save.mockRejectedValue(new DraftStoreUnavailable());
+      expect((await service.prepare(7, rental())).user_message).toBe('حاول بعد قليل 🙏');
+    });
+
+    it('asks the customer to finish the pending order first and shows it again', async () => {
+      const pending = { draft_id: 'old', order: {}, summary: { total: '9.00' } };
+      drafts.peek.mockResolvedValue({ draft: pending, expires_in_seconds: 420 });
+      const res = await service.prepare(7, rental());
+      expect(res).toMatchObject({
+        ok: false,
+        has_pending_order: true,
+        pending: { draft_id: 'old', expires_in_seconds: 420, summary: { total: '9.00' } },
+      });
+      expect(res.user_message).toContain('طلب معلّق');
+      expect(db.transaction).not.toHaveBeenCalled();
+      expect(drafts.save).not.toHaveBeenCalled();
+    });
+
+    it('handles two simultaneous requests: the loser is told to finish the winner', async () => {
+      drafts.save.mockResolvedValue(null);
+      drafts.peek
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ draft: { draft_id: 'winner', order: {}, summary: {} }, expires_in_seconds: 590 });
+      const res = await service.prepare(7, rental());
+      expect(res).toMatchObject({ ok: false, has_pending_order: true, pending: { draft_id: 'winner' } });
+    });
+
+    it('answers "try again" when Redis is down at the first check', async () => {
+      drafts.peek.mockRejectedValue(new DraftStoreUnavailable());
       expect((await service.prepare(7, rental())).user_message).toBe('حاول بعد قليل 🙏');
     });
 

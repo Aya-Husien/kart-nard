@@ -235,7 +235,14 @@ export class AssistantToolsService {
     if (!ctx.userId) return { error: 'login_required' };
     const res = await this.actions.prepare(ctx.userId, a);
     if (!res.ok) {
-      return { ok: false, user_message: res.user_message, ...(res.missing ? { still_needed: res.missing } : {}) };
+      // A waiting order is shown again so the frontend can render its Confirm / Cancel buttons.
+      if (res.pending) ctx.pending = res.pending;
+      return {
+        ok: false,
+        user_message: res.user_message,
+        ...(res.has_pending_order ? { has_pending_order: true } : {}),
+        ...(res.missing ? { still_needed: res.missing } : {}),
+      };
     }
     ctx.pending = res.pending;
     return {
