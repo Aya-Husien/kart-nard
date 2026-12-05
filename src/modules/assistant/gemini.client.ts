@@ -37,6 +37,7 @@ export class GeminiClient {
     const key = this.config.get<string>('GEMINI_API_KEY');
     if (!key) throw new ServiceUnavailableException('المساعد غير مفعّل حالياً');
     const model = this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
+    const level = this.config.get<string>('GEMINI_THINKING_LEVEL') ?? 'low';
 
     let res: Response;
     try {
@@ -48,7 +49,10 @@ export class GeminiClient {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           ...(tools.length ? { tools: [{ functionDeclarations: tools }] } : {}),
-          generationConfig: { maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS },
+          generationConfig: {
+            maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+            ...(level !== 'off' ? { thinkingConfig: { thinkingLevel: level } } : {}),
+          },
         }),
       });
     } catch (error) {

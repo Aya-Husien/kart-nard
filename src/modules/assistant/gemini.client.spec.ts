@@ -28,6 +28,15 @@ describe('GeminiClient', () => {
     expect(res.content?.parts[0]).toEqual({ text: 'hi' });
   });
 
+  it('sends a low thinking level by default and omits it when set to off', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ candidates: [] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await new GeminiClient(config({ GEMINI_API_KEY: 'k' })).generate('s', [], []);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    await new GeminiClient(config({ GEMINI_API_KEY: 'k', GEMINI_THINKING_LEVEL: 'off' })).generate('s', [], []);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).generationConfig).not.toHaveProperty('thinkingConfig');
+  });
+
   it('maps quota exhaustion to 429 and other failures to 503', async () => {
     const client = new GeminiClient(config({ GEMINI_API_KEY: 'k' }));
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429 }));
