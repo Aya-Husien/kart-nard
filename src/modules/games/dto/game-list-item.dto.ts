@@ -1,8 +1,8 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Game } from '../game.model.js';
-import type { Media } from '../../modules/media/media.model.js';
-import { toPublicUrl } from '../../modules/media/media-url.js';
+import type { Media } from '../../media/media.model.js';
+import { toPublicUrl } from '../../media/media-url.js';
 import { availableQuantity } from '../game-availability.js';
 
 export class GameListItemDto {

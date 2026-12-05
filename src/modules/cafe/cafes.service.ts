@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Op, QueryTypes, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { Cafe } from './cafe.model.js';
-import { Game } from '../../games/game.model.js';
+import { Game } from '../games/game.model.js';
 import { MediaService, type UploadedFileLike } from '../media/media.service.js';
 import { Media } from '../media/media.model.js';
 import { MediaResponseDto } from '../media/dto/media-response.dto.js';

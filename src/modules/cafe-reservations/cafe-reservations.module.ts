@@ -3,7 +3,7 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { AuthModule } from '../auth/auth.module.js';
 import { Cafe } from '../cafe/cafe.model.js';
 import { CafeGame } from '../cafe/cafe-game.model.js';
-import { Game } from '../../games/game.model.js';
+import { Game } from '../games/game.model.js';
 import { CafeBookingSlot } from './models/cafe-booking-slot.model.js';
 import { CafeGameReservation } from './models/cafe-game-reservation.model.js';
 import { CafeBookingSlotsController } from './cafe-booking-slots.controller.js';

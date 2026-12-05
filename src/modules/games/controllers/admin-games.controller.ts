@@ -3,7 +3,7 @@ import {
   UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
+import { ParseIdPipe } from '../../../common/pipes/parse-id.pipe.js';
 import { memoryStorage } from 'multer';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags, ApiParam } from '@nestjs/swagger';
 import type { Express } from 'express';
@@ -12,7 +12,7 @@ import { AdminCreateGameDto } from '../dto/admin-create-game.dto.js';
 import { AdminUpdateGameDto } from '../dto/admin-update-game.dto.js';
 import { AdminGameResponseDto } from '../dto/admin-game-response.dto.js';
 // Adjust only this import filename if your guard file has a different name; class is the existing AdminOrdersGuard.
-import { AdminOrdersGuard } from '../../modules/orders/guards/order-role.guard.js'
+import { AdminOrdersGuard } from '../../orders/guards/order-role.guard.js'
 import { AddGameMediaDto } from '../dto/add-game-media.dto.js';
 
 @ApiTags('Admin - Games')
