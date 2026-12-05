@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { friendlyMessage, GENERIC_FAILURE } from './friendly-errors.js';
 
@@ -15,7 +15,6 @@ describe('friendlyMessage', () => {
     [new BadRequestException('Game 5: Rental start must be today or within the next 7 days'), '7 أيام'],
     [new BadRequestException('Game 5: Rental duration must be between 1 and 30 days'), '30 يوم'],
     [new ConflictException('Game 5 is inactive'), 'مو متاحة'],
-    [new ForbiddenException('Complete a rental of game 5 before purchasing it'), 'تستأجر'],
     [new ConflictException('Coupon already used'), 'انستعمل'],
     [new BadRequestException('Minimum coupon order amount not met'), 'الحد الأدنى'],
     [new NotFoundException('Coupon not found'), 'كوبون'],

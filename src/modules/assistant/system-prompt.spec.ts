@@ -10,6 +10,9 @@ describe('system prompt', () => {
     expect(knowledge).toContain('72 ساعة');
     expect(knowledge).not.toMatch(/OTP|كود التفعيل/);
     expect(knowledge).toContain('الشراء (PURCHASE)');
+    // Buying is open to everyone: no "rent it first" rule.
+    expect(knowledge).toContain('الشراء مفتوح للكل');
+    expect(knowledge).not.toContain('لازم تكون استأجرت');
   });
   it('carries the refusal, injection and recommendation rules', () => {
     const prompt = buildSystemPrompt('KNOWLEDGE', new Date('2026-12-05T10:00:00Z'));

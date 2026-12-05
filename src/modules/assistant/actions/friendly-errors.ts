@@ -20,8 +20,6 @@ const RULES: Rule[] = [
   [/Game (\d+) is inactive|not physically available/i, (m, n) =>
     `${name(n, m[1])} مو متاحة حالياً. بدك أرشّحلك لعبة قريبة منها؟`],
   [/Game not found/i, () => 'ما لقيت هي اللعبة عنا. تأكد من الاسم أو خليني أبحثلك عنها.'],
-  [/Complete a rental of game (\d+) before purchasing/i, (m, n) =>
-    `لازم تستأجر ${name(n, m[1])} وتخلّص الإيجار أول، وبعدها بتقدر تشتريها. بدك نأجّرها هلأ؟`],
   [/start must be today or within the next 7 days/i, () =>
     'تاريخ بداية الإيجار لازم يكون من اليوم لحد 7 أيام قدام. اختار تاريخ ضمن هالمدة.'],
   [/duration must be between 1 and 30 days/i, () => 'مدة الإيجار لازم تكون من يوم لـ30 يوم. كم يوم بدك؟'],
