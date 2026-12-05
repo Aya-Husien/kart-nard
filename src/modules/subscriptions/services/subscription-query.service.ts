@@ -1,12 +1,27 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { SubscriptionsRepository } from '../repositries/subscriptions.repository.js';
+import { SubscriptionGameSelectionService } from './subscription-game-selection.service.js';
 import type { AdminSubscriptionQueryDto } from '../dto/admin-subscription-query.dto.js';
 
 const DEFAULT_PAGE_SIZE = 20;
 
 @Injectable()
 export class SubscriptionQueryService {
-  constructor(private readonly repository: SubscriptionsRepository) {}
+  constructor(
+    private readonly repository: SubscriptionsRepository,
+    private readonly selections: SubscriptionGameSelectionService,
+  ) {}
+
+  async getForAdmin(id: number) {
+    const subscription = await this.repository.findOneForAdmin(id);
+    if (!subscription) {
+      throw new NotFoundException({
+        code: 'SUBSCRIPTION_NOT_FOUND',
+        message: 'Subscription not found',
+      });
+    }
+    return { ...subscription, weeks: await this.selections.getWeeks(id) };
+  }
 
   async listForAdmin(query: AdminSubscriptionQueryDto) {
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;

@@ -30,3 +30,26 @@ describe('SubscriptionQueryService', () => {
     expect(repository.listMine).toHaveBeenCalledWith(17);
   });
 });
+
+describe('SubscriptionQueryService.getForAdmin', () => {
+  it('returns the subscription with its four weeks', async () => {
+    const repository = { findOneForAdmin: vi.fn().mockResolvedValue({ id: 5, status: 'ACTIVE', customer_name: 'Aya', cafe_name: null }) };
+    const weeks = [1, 2, 3, 4].map((week_number) => ({ week_number, games: [] }));
+    const selections = { getWeeks: vi.fn().mockResolvedValue(weeks) };
+    const service = new SubscriptionQueryService(repository as any, selections as any);
+
+    await expect(service.getForAdmin(5)).resolves.toEqual({
+      id: 5, status: 'ACTIVE', customer_name: 'Aya', cafe_name: null, weeks,
+    });
+    expect(selections.getWeeks).toHaveBeenCalledWith(5);
+  });
+
+  it('returns 404 for an unknown subscription', async () => {
+    const repository = { findOneForAdmin: vi.fn().mockResolvedValue(undefined) };
+    const selections = { getWeeks: vi.fn() };
+    const service = new SubscriptionQueryService(repository as any, selections as any);
+
+    await expect(service.getForAdmin(99)).rejects.toMatchObject({ status: 404 });
+    expect(selections.getWeeks).not.toHaveBeenCalled();
+  });
+});

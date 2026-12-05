@@ -50,8 +50,13 @@ async getCatalog() {
   async getSavedSelections(subscriptionId: number, customerId: number) {
     const subscription = await Subscription.findOne({ where: { id: subscriptionId, user_id: customerId } });
     if (!subscription) throw new NotFoundException('Subscription not found');
+    const weeks = await this.getWeeks(subscriptionId);
+    return { subscription_id: subscription.id, status: subscription.status, first_delivery_at: subscription.first_delivery_at, weeks };
+  }
+
+  async getWeeks(subscriptionId: number) {
     const rows = await this.repository.getSavedSelections(subscriptionId);
-    const weeks = [1, 2, 3, 4].map((weekNumber) => {
+    return [1, 2, 3, 4].map((weekNumber) => {
       const selected = rows.filter((row) => row.week_number === weekNumber);
       return {
         week_number: weekNumber,
@@ -67,7 +72,6 @@ async getCatalog() {
         })),
       };
     });
-    return { subscription_id: subscription.id, status: subscription.status, first_delivery_at: subscription.first_delivery_at, weeks };
   }
 
   async finalize(subscriptionId: number, customerId: number, dto: FinalizeSubscriptionSelectionsDto) {

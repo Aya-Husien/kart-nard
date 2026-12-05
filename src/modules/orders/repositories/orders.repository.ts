@@ -98,6 +98,9 @@ export class OrdersRepository {
         'order_type',
         'status',
         'total_amount',
+        'subscription_id',
+        'week_number',
+        'scheduled_delivery_at',
         'created_at',
       ],
       where: {
