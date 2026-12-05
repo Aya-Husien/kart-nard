@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException,  Injectable, NotFoundException } from '@nestjs/common';
 import type { Transaction } from 'sequelize';
 import type { OrderItem } from '../../order-items/models/order-item.model.js';
 import type { CreateOrderDto } from '../dto/create-order.dto.js';
@@ -13,7 +13,7 @@ import type { AvailabilityRequest, AvailabilityRow, InventoryRow } from '../type
 export class OrderInventoryService {
   constructor(private readonly repository: OrdersRepository) { }
 
-  async validateAvailability(userId: number, dto: CreateOrderDto, transaction: Transaction) {
+  async validateAvailability( dto: CreateOrderDto, transaction: Transaction) {
     const ids = dto.items.map((item) => item.game_id).sort((a, b) => a - b);
     // Separate statements: READ COMMITTED must see reservations committed by a previous lock holder.
     const games = await this.repository.lockGames(ids, transaction);
@@ -34,12 +34,7 @@ export class OrderInventoryService {
       if (game.status !== 'ACTIVE') throw new ConflictException(`Game ${game.id} is inactive`);
       this.assertCapacity(game, reservations.get(game.id), input.quantity);
     }
-    if (!isRental) {
-      const eligible = await this.repository.eligibleGameIds(userId, ids, transaction);
-      for (const id of ids) {
-        if (!eligible.has(id)) throw new ForbiddenException(`Complete a rental of game ${id} before purchasing it`);
-      }
-    }
+    
     return byId;
   }
 
