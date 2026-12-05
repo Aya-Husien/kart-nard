@@ -12,6 +12,13 @@ function fakeRedis(): RedisLike & { data: Map<string, string>; down: boolean; tt
       data.set(k, v); ttls.set(k, s); return 'OK';
     },
     async ttl(k: string) { return ttls.get(k) ?? -2; },
+    // Mimics the compare-and-set script: [KEYS[1], expectedId, newJson, ttl]
+    async eval(_script: string, _n: number, key: string, expected: string, json: string, seconds: number) {
+      if (r.down) throw new Error('down');
+      const cur = data.get(key);
+      if (!cur || (JSON.parse(cur) as { draft_id: string }).draft_id !== expected) return 0;
+      data.set(key, json); ttls.set(key, Number(seconds)); return 1;
+    },
     async get(k: string) { if (r.down) throw new Error('down'); return data.get(k) ?? null; },
     async del(k: string) { data.delete(k); },
     multi() {
@@ -54,6 +61,18 @@ describe('DraftStore', () => {
     expect(await store.save(7, order, summary)).toBeNull();
     expect((await store.take(7, first!.draft_id))?.draft_id).toBe(first!.draft_id);
     expect(await store.save(7, order, summary)).not.toBeNull();
+  });
+
+  it('replaces the pending draft only while it is still the one the customer saw', async () => {
+    const store = new DraftStore(fakeRedis());
+    const first = await store.save(7, order, summary);
+    const second = await store.replace(7, first!.draft_id, order, summary);
+    expect(second).not.toBeNull();
+    expect(second!.draft_id).not.toBe(first!.draft_id);
+    expect(await store.take(7, first!.draft_id)).toBeNull(); // the old button no longer works
+    expect(await store.replace(7, 'stale-id', order, summary)).toBeNull();
+    expect((await store.take(7, second!.draft_id))?.draft_id).toBe(second!.draft_id);
+    expect(await store.replace(7, second!.draft_id, order, summary)).toBeNull(); // already confirmed
   });
 
   it('lets another customer have their own draft at the same time', async () => {

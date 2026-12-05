@@ -22,11 +22,14 @@ const MAX_QUANTITY = 20;
 const COUPON_PATTERN = /^[A-Za-z0-9_-]{2,50}$/;
 
 type Args = Record<string, unknown>;
+const isTrue = (v: unknown): boolean => v === true;
 
 export interface PrepareResult {
   ok: boolean;
   /** True when the customer must first confirm or cancel an order they already prepared. */
   has_pending_order?: boolean;
+  /** True when the new draft took the place of the one the customer wanted to change. */
+  replaced?: boolean;
   /** Friendly text the model passes on to the customer (never a raw error). */
   user_message?: string;
   /** Facts the model must still ask the customer for. */
@@ -65,13 +68,15 @@ export class OrderActionsService {
    * transaction that is always rolled back, then keeps it as a draft for the confirm button.
    */
   async prepare(userId: number, args: Args): Promise<PrepareResult> {
-    // One pending order per customer: finish (confirm/cancel) the previous one first.
+    // One pending order per customer. A new one may only take its place when the customer asked to change it.
+    const replace = isTrue(args.replace_pending);
+    let existing: Awaited<ReturnType<DraftStore['peek']>>;
     try {
-      const existing = await this.drafts.peek(userId);
-      if (existing) return this.alreadyPending(existing.draft, existing.expires_in_seconds);
+      existing = await this.drafts.peek(userId);
     } catch {
       return { ok: false, user_message: BUSY_MESSAGE };
     }
+    if (existing && !replace) return this.alreadyPending(existing.draft, existing.expires_in_seconds);
 
     const parsed = this.parse(args);
     if ('error' in parsed) return { ok: false, user_message: parsed.error, missing: parsed.missing };
@@ -89,7 +94,12 @@ export class OrderActionsService {
     try {
       validateCreate(dto);
       const summary = await this.quote(userId, dto, names);
-      const draft = await this.drafts.save(userId, dto, summary);
+      let draft = existing && replace
+        ? await this.drafts.replace(userId, existing.draft.draft_id, dto, summary)
+        : null;
+      const replaced = draft !== null;
+      // Nothing to replace any more (confirmed/cancelled/expired meanwhile): save as a normal new draft.
+      draft ??= await this.drafts.save(userId, dto, summary);
       if (!draft) {
         // Another request saved a draft for this customer while we were checking.
         const winner = await this.drafts.peek(userId);
@@ -99,6 +109,7 @@ export class OrderActionsService {
       }
       return {
         ok: true,
+        ...(replaced ? { replaced: true } : {}),
         summary,
         pending: { draft_id: draft.draft_id, expires_in_seconds: DRAFT_TTL_SECONDS, summary },
       };

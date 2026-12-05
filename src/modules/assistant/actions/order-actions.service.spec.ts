@@ -33,6 +33,7 @@ describe('OrderActionsService', () => {
     drafts = {
       save: vi.fn().mockResolvedValue({ draft_id: 'd-1' }),
       peek: vi.fn().mockResolvedValue(null),
+      replace: vi.fn(),
       take: vi.fn(), restore: vi.fn(), discard: vi.fn(),
     };
     service = new OrderActionsService(db, games, orders, inventory, pricing, coupons, drafts);
@@ -112,6 +113,43 @@ describe('OrderActionsService', () => {
       expect(res.user_message).toContain('طلب معلّق');
       expect(db.transaction).not.toHaveBeenCalled();
       expect(drafts.save).not.toHaveBeenCalled();
+    });
+
+    it('replaces the waiting order when the customer asked to change it', async () => {
+      const old = { draft_id: 'old', order: {}, summary: { total: '9.00' } };
+      drafts.peek.mockResolvedValue({ draft: old, expires_in_seconds: 420 });
+      drafts.replace.mockResolvedValue({ draft_id: 'new' });
+      const res = await service.prepare(7, rental({ replace_pending: true }));
+      expect(res).toMatchObject({ ok: true, replaced: true, pending: { draft_id: 'new' } });
+      expect(drafts.replace).toHaveBeenCalledWith(7, 'old', expect.anything(), expect.anything());
+      expect(drafts.save).not.toHaveBeenCalled();
+      expect(orders.create).not.toHaveBeenCalled();
+    });
+
+    it('still validates the changed order before replacing anything', async () => {
+      drafts.peek.mockResolvedValue({ draft: { draft_id: 'old', order: {}, summary: {} }, expires_in_seconds: 420 });
+      inventory.validateAvailability.mockRejectedValue(new ConflictException('Insufficient stock for game 5 during the requested period'));
+      const res = await service.prepare(7, rental({ replace_pending: true }));
+      expect(res.ok).toBe(false);
+      expect(res.user_message).toContain('Catan');
+      expect(drafts.replace).not.toHaveBeenCalled(); // the old draft stays untouched
+    });
+
+    it('does not replace unless replace_pending is exactly true', async () => {
+      drafts.peek.mockResolvedValue({ draft: { draft_id: 'old', order: {}, summary: {} }, expires_in_seconds: 420 });
+      for (const value of ['true', 1, 'yes', null]) {
+        expect(await service.prepare(7, rental({ replace_pending: value }))).toMatchObject({ ok: false, has_pending_order: true });
+      }
+      expect(drafts.replace).not.toHaveBeenCalled();
+    });
+
+    it('falls back to a normal save when the old draft vanished meanwhile (confirmed / expired)', async () => {
+      drafts.peek.mockResolvedValue({ draft: { draft_id: 'old', order: {}, summary: {} }, expires_in_seconds: 5 });
+      drafts.replace.mockResolvedValue(null);
+      drafts.save.mockResolvedValue({ draft_id: 'fresh' });
+      const res = await service.prepare(7, rental({ replace_pending: true }));
+      expect(res).toMatchObject({ ok: true, pending: { draft_id: 'fresh' } });
+      expect(res.replaced).toBeUndefined();
     });
 
     it('handles two simultaneous requests: the loser is told to finish the winner', async () => {

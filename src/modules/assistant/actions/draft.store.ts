@@ -6,11 +6,20 @@ import type { OrderSummary } from './order-summary.js';
 export const ASSISTANT_REDIS = Symbol('ASSISTANT_REDIS');
 export const DRAFT_TTL_SECONDS = 600;
 
+// Compare-and-set: overwrite the stored draft only if it is still the one the customer saw.
+const REPLACE_SCRIPT = `
+local cur = redis.call('GET', KEYS[1])
+if not cur then return 0 end
+if cjson.decode(cur).draft_id ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3]))
+return 1`;
+
 /** The small slice of ioredis the store needs (so tests can pass a fake). */
 export interface RedisLike {
   /** `set(key, value, 'EX', seconds)` or, to refuse overwriting, `set(key, value, 'EX', seconds, 'NX')` (resolves null when the key exists). */
   set(key: string, value: string, mode: 'EX', seconds: number, nx?: 'NX'): Promise<unknown>;
   ttl(key: string): Promise<number>;
+  eval(script: string, numKeys: number, ...args: (string | number)[]): Promise<unknown>;
   get(key: string): Promise<string | null>;
   del(key: string): Promise<unknown>;
   multi(): { get(key: string): unknown; del(key: string): unknown; exec(): Promise<[Error | null, unknown][] | null> };
@@ -51,6 +60,20 @@ export class DraftStore implements OnModuleDestroy {
       return saved ? draft : null;
     } catch (error) {
       return this.fail('save', error);
+    }
+  }
+
+  /**
+   * Replaces the pending draft `expectedDraftId` with a new one (the customer asked to change it).
+   * Returns null when that draft is gone or was already replaced (confirmed, cancelled, expired).
+   */
+  async replace(userId: number, expectedDraftId: string, order: CreateOrderDto, summary: OrderSummary): Promise<OrderDraft | null> {
+    const draft: OrderDraft = { draft_id: randomUUID(), order, summary };
+    try {
+      const done = await this.redis.eval(REPLACE_SCRIPT, 1, this.key(userId), expectedDraftId, JSON.stringify(draft), DRAFT_TTL_SECONDS);
+      return Number(done) === 1 ? draft : null;
+    } catch (error) {
+      return this.fail('replace', error);
     }
   }
 

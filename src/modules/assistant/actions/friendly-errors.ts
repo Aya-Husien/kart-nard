@@ -3,7 +3,7 @@ import { HttpException } from '@nestjs/common';
 /** Friendly Syrian-Arabic messages. The raw error text is never shown to the customer. */
 export const GENERIC_FAILURE = 'ما قدرت أكمل هالطلب هلأ 😅 جرّب بعد قليل، وإذا ضل نفس الشي تواصل مع فريق الدعم.';
 export const PENDING_ORDER_MESSAGE =
-  'لسا عندك طلب معلّق بانتظار تأكيدك 🙂 أكّده أو ألغيه من الأزرار تحت، وبعدها بجهّزلك طلب جديد بكل سرور.';
+  'لسا عندك طلب معلّق بانتظار تأكيدك 🙂 تحب أعدّله بدل ما يتأكد؟ احكيلي شو بدك تغيّر، أو أكّده/ألغيه من الأزرار تحت.';
 export const BUSY_MESSAGE = 'حاول بعد قليل 🙏';
 
 type Names = ReadonlyMap<number, string>;

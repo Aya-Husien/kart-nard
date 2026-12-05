@@ -91,6 +91,7 @@ const PERSONAL_TOOLS: GeminiToolDeclaration[] = [
         },
         address: T('STRING', 'Delivery address written by the customer'),
         coupon_code: T('STRING', 'Optional coupon code, RENTAL only'),
+        replace_pending: T('BOOLEAN', 'true ONLY when the customer asked to change the order that is waiting for confirmation. Then send the complete new order, not just the change.'),
       }),
       required: ['order_type', 'items', 'address'],
     },
@@ -240,13 +241,14 @@ export class AssistantToolsService {
       return {
         ok: false,
         user_message: res.user_message,
-        ...(res.has_pending_order ? { has_pending_order: true } : {}),
+        ...(res.has_pending_order ? { has_pending_order: true, pending_summary: res.pending?.summary } : {}),
         ...(res.missing ? { still_needed: res.missing } : {}),
       };
     }
     ctx.pending = res.pending;
     return {
       ok: true,
+      ...(res.replaced ? { replaced_previous_pending_order: true } : {}),
       summary: res.summary,
       next_step:
         'The order is NOT created yet. Show this summary and tell the customer to press the confirm button under the message. You cannot confirm it yourself.',

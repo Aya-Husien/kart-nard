@@ -70,8 +70,15 @@ describe('AssistantToolsService', () => {
       const ctx: { userId: number; pending?: unknown } = { userId: 7 };
       const res = await tools.execute('prepare_order', {}, ctx);
       expect(ctx.pending).toBe(pending);
-      expect(res).toEqual({ ok: false, user_message: 'لسا عندك طلب معلّق', has_pending_order: true });
+      expect(res).toEqual({ ok: false, user_message: 'لسا عندك طلب معلّق', has_pending_order: true, pending_summary: {} });
       expect(JSON.stringify(res)).not.toContain('old');
+    });
+    it('passes replace_pending to the action service and tells the model the old order was replaced', async () => {
+      const pending = { draft_id: 'new', expires_in_seconds: 600, summary: {} };
+      actions.prepare.mockResolvedValue({ ok: true, replaced: true, summary: {}, pending });
+      const res = await tools.execute('prepare_order', { replace_pending: true }, { userId: 7 });
+      expect(actions.prepare.mock.calls[0][1]).toMatchObject({ replace_pending: true });
+      expect(res).toMatchObject({ ok: true, replaced_previous_pending_order: true });
     });
     it('offers no tool that takes a user id even with prepare_order', () => {
       for (const d of tools.declarations({ userId: 1 })) expect(JSON.stringify(d.parameters ?? {})).not.toMatch(/user_?id|email/i);
