@@ -36,7 +36,6 @@ export class OrdersService {
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
       async (transaction) => {
         const games = await this.inventory.validateAvailability(
-          userId,
           dto,
           transaction,
         );

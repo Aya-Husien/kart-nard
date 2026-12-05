@@ -350,9 +350,9 @@ describe('Orders | validation and access', () => {
     if (!row) throw new Error('Missing-ID fixture collision');
     await rejected([item(row.id, 1, 1, 3)], 404);
   });
-  it('purchase without completed rental is forbidden', async () => {
+  it('allows purchase without a previous rental', async () => {
     const g = await game(1);
-    status(await http('POST', '/orders', customer, body([{ game_id: g, quantity: 1 }], 'PURCHASE')), 403);
+    status(await http('POST', '/orders', customer, body([{ game_id: g, quantity: 1 }], 'PURCHASE')), 201);
   });
   it('purchase with rental dates is invalid', async () => {
     status(await http('POST', '/orders', customer, body([item(await game(1), 1, 1, 3)], 'PURCHASE')), 400);
