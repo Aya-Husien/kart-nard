@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/sequelize';
 import { Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
-import { GamesService } from '../../../games/services/games.service.js';
+import { GamesService } from '../../games/services/games.service.js';
 import { addDays, bookingToday, MAX_ADVANCE_DAYS, MAX_RENTAL_DAYS, dateDay } from '../../orders/booking/booking-date.policy.js';
 import type { CreateOrderDto } from '../../orders/dto/create-order.dto.js';
 import { OrderType } from '../../orders/enums/order-type.enum.js';

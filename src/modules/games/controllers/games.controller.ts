@@ -7,9 +7,9 @@ import { UpdateGameDto } from '../dto/update-game.dto.js';
 import {
   ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags,
 } from '@nestjs/swagger';
-import { TopRatedGameDto } from '../../modules/reviews/top-rated-game.dto.js';
+import { TopRatedGameDto } from '../../reviews/top-rated-game.dto.js';
 import { GameDetailDto } from '../dto/game-detailes.dto.js';
-import { ParseIdPipe } from '../../common/pipes/parse-id.pipe.js';
+import { ParseIdPipe } from '../../../common/pipes/parse-id.pipe.js';
 
 @Controller('games')
 export class GamesController {

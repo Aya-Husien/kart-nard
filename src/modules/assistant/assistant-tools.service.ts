@@ -1,13 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { GamesService } from '../../games/services/games.service.js';
-import { GAME_LEVELS } from '../../games/game.model.js';
+import { GamesService } from '../games/services/games.service.js';
+import { GAME_LEVELS } from '../games/game.model.js';
 import { CategoriesService } from '../categories/categories.service.js';
 import { PackagesService } from '../packages/packages.service.js';
 import { StatisticsService } from '../statistics/statistics.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { OrderStatus } from '../orders/enums/order-status.enum.js';
 import type { OrderQueryDto } from '../orders/dto/order-query.dto.js';
-import type { GameQueryDto } from '../../games/dto/game-query.dto.js';
+import type { GameQueryDto } from '../games/dto/game-query.dto.js';
 import { OrderActionsService } from './actions/order-actions.service.js';
 import type { PendingAction } from './actions/order-summary.js';
 import type { GeminiToolDeclaration } from './gemini.client.js';

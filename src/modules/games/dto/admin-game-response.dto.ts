@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Game } from '../game.model.js';
-import { MediaResponseDto } from '../../modules/media/dto/media-response.dto.js';
-import type { Media } from '../../modules/media/media.model.js';
+import { MediaResponseDto } from '../../media/dto/media-response.dto.js';
+import type { Media } from '../../media/media.model.js';
 
 export class AdminGameResponseDto {
   @ApiProperty() id!: number;
