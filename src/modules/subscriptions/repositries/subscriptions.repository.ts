@@ -442,4 +442,18 @@ export class SubscriptionsRepository {
       { transaction },
     );
   }
+
+  async markRefundCompleted(
+    subscription: Subscription,
+    refundedAt: Date,
+    transaction: Transaction,
+  ): Promise<void> {
+    await subscription.update(
+      {
+        refund_status: RefundStatus.COMPLETED,
+        refunded_at: refundedAt,
+      },
+      { transaction },
+    );
+  }
 }

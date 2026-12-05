@@ -36,6 +36,8 @@ import { SubscriptionQueryService } from '../services/subscription-query.service
 import { AdminSubscriptionQueryDto } from '../dto/admin-subscription-query.dto.js';
 import { SubscriptionRejectionService } from '../services/subscription-rejection.service.js';
 import { SubscriptionRejectedDto } from '../dto/subscription-rejected.dto.js';
+import { SubscriptionRefundService } from '../services/subscription-refund.service.js';
+import { SubscriptionRefundCompletedDto } from '../dto/subscription-refund-completed.dto.js';
 
 
 @ApiTags('Admin Subscriptions')
@@ -51,6 +53,7 @@ export class AdminSubscriptionsController {
     private readonly approvals: SubscriptionApprovalService,
     private readonly queries: SubscriptionQueryService,
     private readonly rejections: SubscriptionRejectionService,
+    private readonly refunds: SubscriptionRefundService,
   ) {}
 
   @Get()
@@ -158,5 +161,31 @@ export class AdminSubscriptionsController {
     if (!adminId) throw new UnauthorizedException();
 
     return this.cancellations.cancelByAdmin(subscriptionId, adminId);
+  }
+
+  @Patch(':id/refund')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mark a pending subscription refund as completed',
+    description:
+      'Confirms the admin has paid the refund outside the system. Only allowed while refund_status is PENDING; sets it to COMPLETED and records refunded_at.',
+  })
+  @ApiExtraModels(SubscriptionRefundCompletedDto)
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        statusCode: { type: 'number', example: 200 },
+        message: { type: 'string', example: 'Request successful' },
+        data: { $ref: getSchemaPath(SubscriptionRefundCompletedDto) },
+      },
+      required: ['success', 'statusCode', 'message', 'data'],
+    },
+  })
+  @ApiNotFoundResponse({ type: ApiResponseDto })
+  @ApiConflictResponse({ type: ApiResponseDto })
+  completeRefund(@Param('id', ParseIntPipe) subscriptionId: number) {
+    return this.refunds.completeRefund(subscriptionId);
   }
 }

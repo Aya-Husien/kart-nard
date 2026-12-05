@@ -18,6 +18,7 @@ import { SubscriptionGameSelectionService } from './services/subscription-game-s
 import { SubscriptionGameSelectionRepository } from './repositries/subscription-game-selection.repository.js';
 import { SubscriptionQueryService } from './services/subscription-query.service.js';
 import { SubscriptionRejectionService } from './services/subscription-rejection.service.js';
+import { SubscriptionRefundService } from './services/subscription-refund.service.js';
 import { SubscriptionExpirationService } from './services/subscription-expiration.service.js';
 import { SubscriptionExpirationJob } from './services/subscription-expiration.job.js';
 import { SubscriptionCompletionService } from './services/subscription-completion.service.js';
@@ -42,6 +43,7 @@ import { SubscriptionCompletionService } from './services/subscription-completio
   SubscriptionGameSelectionRepository,
   SubscriptionQueryService,
   SubscriptionRejectionService,
+  SubscriptionRefundService,
   SubscriptionExpirationService,
   SubscriptionExpirationJob,
   SubscriptionCompletionService,
