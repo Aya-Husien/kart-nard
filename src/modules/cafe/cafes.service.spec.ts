@@ -102,6 +102,22 @@ describe('CafesService', () => {
       expect(mediaService.findByOwners).toHaveBeenCalledWith('GAME', [7, 5], { primaryOnly: true });
     });
 
+    it('also returns the games on the cafe shelf (cafe_games) when no subscription week was delivered', async () => {
+      cafeModel.findByPk.mockResolvedValue(cafe());
+      db.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ game_id: 9 }, { game_id: 4 }]);
+      gameModel.findAll.mockResolvedValue([game(9), game(4)]);
+      mediaService.findByOwners.mockResolvedValue(new Map());
+
+      const res = await service.findOne(1);
+
+      const shelfQuery = db.query.mock.calls[1][0] as string;
+      expect(shelfQuery).toContain('FROM cafe_games AS cg');
+      expect(shelfQuery).toContain("g.status = 'ACTIVE'");
+      expect(shelfQuery).toContain('g.deleted_at IS NULL');
+      expect(res.games.map((g) => g.id)).toEqual([9, 4]);
+      expect(mediaService.findByOwners).toHaveBeenCalledWith('GAME', [9, 4], { primaryOnly: true });
+    });
+
     it('returns an empty games array when no current-week order items are DELIVERED or no active subscription exists', async () => {
       cafeModel.findByPk.mockResolvedValue(cafe({ status: 'INACTIVE' }));
       db.query.mockResolvedValue([]);

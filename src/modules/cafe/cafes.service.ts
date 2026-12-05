@@ -44,6 +44,8 @@ export class CafesService {
    * Returns games from the latest subscription week whose scheduled delivery
    * time has arrived, but only after their matching rental order items are DELIVERED.
    * Future weeks, undelivered games, and terminal subscriptions are excluded.
+   * Also returns the games linked to the cafe in cafe_games (its own shelf),
+   * so a cafe without a delivered subscription week still shows its games.
    */
   async findOne(id: number): Promise<CafeDetailDto> {
     const cafe = await this.cafeModel.findByPk(id);
@@ -54,7 +56,7 @@ export class CafesService {
       });
     }
 
-    const [mediaByCafe, currentWeekSelections] = await Promise.all([
+    const [mediaByCafe, currentWeekSelections, linkedGames] = await Promise.all([
       this.mediaService.findByOwners('CAFE', [id]),
       this.db.query<{ game_id: number }>(
         `SELECT DISTINCT sws.game_id
@@ -87,9 +89,26 @@ export class CafesService {
           type: QueryTypes.SELECT,
         },
       ),
+      this.db.query<{ game_id: number }>(
+        `SELECT cg.game_id
+         FROM cafe_games AS cg
+         INNER JOIN games AS g
+           ON g.id = cg.game_id
+          AND g.status = 'ACTIVE'
+          AND g.deleted_at IS NULL
+         WHERE cg.cafe_id = :cafeId`,
+        {
+          replacements: { cafeId: id },
+          type: QueryTypes.SELECT,
+        },
+      ),
     ]);
 
-    const gameIds = currentWeekSelections.map(({ game_id }) => game_id);
+    const gameIds = [
+      ...new Set(
+        [...currentWeekSelections, ...linkedGames].map(({ game_id }) => game_id),
+      ),
+    ];
     const games = gameIds.length
       ? await this.gameModel.findAll({
           where: { id: { [Op.in]: gameIds } },
