@@ -15,5 +15,6 @@ import { AuthModule } from '../modules/auth/auth.module.js';
 imports: [SequelizeModule.forFeature([Game,Media]), MediaModule, ReviewsModule,AuthModule],
   controllers: [GamesController,AdminGamesController],
   providers: [GamesService,AdminGamesService],
+  exports: [GamesService],
 })
 export class GamesModule {}

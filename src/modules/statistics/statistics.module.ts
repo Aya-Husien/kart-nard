@@ -8,5 +8,6 @@ import { StatisticsService } from './statistics.service.js';
   imports: [AuthModule],
   controllers: [StatisticsController],
   providers: [StatisticsService, AdminOrdersGuard],
+  exports: [StatisticsService],
 })
 export class StatisticsModule {}
