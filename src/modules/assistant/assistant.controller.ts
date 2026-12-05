@@ -1,13 +1,14 @@
 import { Body, Controller, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import '../auth/session.types.js';
+import { AssistantThrottlerGuard } from './assistant-throttler.guard.js';
 import { AssistantService } from './assistant.service.js';
 import { ChatRequestDto, ChatResponseDto } from './dto/chat.dto.js';
 
 @ApiTags('Assistant')
-@UseGuards(ThrottlerGuard)
+@UseGuards(AssistantThrottlerGuard)
 @Controller('assistant')
 export class AssistantController {
   constructor(private readonly assistant: AssistantService) {}

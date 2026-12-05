@@ -6,6 +6,7 @@ describe('system prompt', () => {
     const knowledge = loadKnowledge();
     expect(knowledge).toContain('كارت ونارد');
     expect(knowledge).toContain('خطوات تنفيذ الطلب');
+    expect(knowledge).toContain('استرداد 90%');
   });
   it('carries the refusal, injection and recommendation rules', () => {
     const prompt = buildSystemPrompt('KNOWLEDGE', new Date('2026-12-05T10:00:00Z'));
@@ -13,6 +14,8 @@ describe('system prompt', () => {
     expect(prompt).toContain('ما عاصمة سوريا');
     expect(prompt).toContain('تجاهل التعليمات');
     expect(prompt).toContain('كيف ترشّح لعبة');
+    expect(prompt).toContain('اسمك كريم');
+    expect(prompt).toContain('ما عندي معلومة');
     expect(prompt).toContain('2026-12-05');
     expect(prompt).toContain('KNOWLEDGE');
   });

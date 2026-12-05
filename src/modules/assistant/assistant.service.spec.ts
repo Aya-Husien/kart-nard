@@ -70,6 +70,16 @@ describe('AssistantService.chat', () => {
     expect(gemini.generate.mock.calls[3][2]).toEqual([]); // last round has no tools
   });
 
+  it('turns any model failure (quota, outage, no key) into a friendly retry message', async () => {
+    for (const err of [Object.assign(new Error('Too Many Requests'), { status: 429 }), new Error('503 Service Unavailable')]) {
+      const { service, gemini } = setup([]);
+      gemini.generate.mockRejectedValue(err);
+      const reply = await service.chat('x', undefined, undefined);
+      expect(reply).toBe('حاول بعد قليل 🙏');
+      expect(reply).not.toMatch(/429|503|Too Many|Unavailable/);
+    }
+  });
+
   it('returns a safe fallback for a blocked or empty model answer', async () => {
     const { service } = setup([{ content: null, blocked: true }]);
     expect(await service.chat('x', undefined, undefined)).toMatch(/ما قدرت جاوب/);

@@ -13,5 +13,7 @@ export const MAX_ORDERS_IN_RESULT = 5;
 export const MIN_POPULAR_ORDERS = 2;
 export const GEMINI_TIMEOUT_MS = 20_000;
 export const GEMINI_MAX_OUTPUT_TOKENS = 700;
+/** Shown whenever the model is unavailable or out of quota: never a status code or a provider error. */
+export const RETRY_LATER_MESSAGE = 'حاول بعد قليل 🙏';
 export const REFUSAL_FALLBACK =
   'ما قدرت جاوب هلأ. جرّب تسأل عن ألعاب الموقع أو الطلبات أو الاشتراكات.';

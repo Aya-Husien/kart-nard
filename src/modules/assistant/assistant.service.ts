@@ -5,6 +5,7 @@ import {
   MAX_TOOL_CALLS,
   MAX_TOOL_ROUNDS,
   REFUSAL_FALLBACK,
+  RETRY_LATER_MESSAGE,
 } from './assistant.constants.js';
 import { AssistantToolsService, type ToolContext } from './assistant-tools.service.js';
 import { GeminiClient, type GeminiContent, type GeminiPart } from './gemini.client.js';
@@ -38,7 +39,14 @@ export class AssistantService {
 
     let calls = 0;
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const result = await this.gemini.generate(system, contents, round === MAX_TOOL_ROUNDS - 1 ? [] : declarations);
+      let result;
+      try {
+        result = await this.gemini.generate(system, contents, round === MAX_TOOL_ROUNDS - 1 ? [] : declarations);
+      } catch (error) {
+        // Quota, timeout, missing key, provider outage: the customer only ever sees a friendly retry message.
+        this.logger.warn(`Model unavailable: ${(error as Error).message}`);
+        return RETRY_LATER_MESSAGE;
+      }
       if (!result.content) return REFUSAL_FALLBACK;
 
       const parts = result.content.parts ?? [];
