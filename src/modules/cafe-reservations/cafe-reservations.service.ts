@@ -9,6 +9,11 @@ import { InjectConnection } from '@nestjs/sequelize';
 import { DatabaseError, QueryTypes } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { CafeReservationsRepository } from './cafe-reservations.repository.js';
+import { OutboxService } from '../infrastructure/outbox/outbox.service.js';
+import {
+  OUTBOX_AGGREGATES,
+  OUTBOX_EVENTS,
+} from '../infrastructure/outbox/outbox.constants.js';
 import { CreateCafeGameReservationDto } from './dto/create-cafe-game-reservation.dto.js';
 import {
   CAFE_BOOKING_DURATION_MINUTES,
@@ -19,6 +24,7 @@ export class CafeReservationsService {
   constructor(
     @InjectConnection() private readonly db: Sequelize,
     private readonly repository: CafeReservationsRepository,
+    private readonly outboxService: OutboxService,
   ) {}
 
   async create( cafeId: number,
@@ -124,6 +130,20 @@ export class CafeReservationsService {
   },
   transaction,
 );
+        // Same transaction as the reservation: both are saved or neither is.
+        // The dispatcher later publishes a delayed completion job for ends_at.
+        await this.outboxService.addEvent(
+          {
+            event_type: OUTBOX_EVENTS.CAFE_RESERVATION_COMPLETE,
+            aggregate_type: OUTBOX_AGGREGATES.CAFE_GAME_RESERVATION,
+            aggregate_id: reservation.id,
+            payload: {
+              reservationId: reservation.id,
+              endsAt: new Date(reservation.ends_at).toISOString(),
+            },
+          },
+          transaction,
+        );
         return {
           id: reservation.id,
           cafe_game_id: reservation.cafe_game_id,
