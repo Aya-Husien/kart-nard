@@ -22,13 +22,13 @@ function setup(responses: unknown[], role = 'CUSTOMER') {
 describe('AssistantService.chat', () => {
   it('returns the model text when no tool is needed', async () => {
     const { service, gemini } = setup([text('أهلين')]);
-    expect(await service.chat('مرحبا', undefined, undefined)).toBe('أهلين');
+    expect(await service.chat('مرحبا', undefined, undefined)).toEqual({ reply: 'أهلين' });
     expect(gemini.generate.mock.calls[0][0]).toContain('سؤال خارج النطاق');
   });
 
   it('runs a tool, feeds the result back as data and returns the final answer', async () => {
     const { service, gemini, tools } = setup([call('search_games', { players: 4 }), text('جرّب Catan')]);
-    expect(await service.chat('لعبة لأربعة', undefined, undefined)).toBe('جرّب Catan');
+    expect(await service.chat('لعبة لأربعة', undefined, undefined)).toEqual({ reply: 'جرّب Catan' });
     expect(tools.execute).toHaveBeenCalledWith('search_games', { players: 4 }, {});
     const second = gemini.generate.mock.calls[1][1] as GeminiContent[];
     expect(second.at(-2)!.parts[0]).toHaveProperty('thoughtSignature', 'sig');
@@ -52,6 +52,16 @@ describe('AssistantService.chat', () => {
     expect(dead.tools.declarations).toHaveBeenCalledWith({});
   });
 
+  it('returns the pending order next to the reply so the frontend can show the confirm button', async () => {
+    const { service, tools } = setup([call('prepare_order', {}), text('هاد ملخص طلبك')], 'CUSTOMER');
+    const pending = { draft_id: 'd1', expires_in_seconds: 600, summary: {} };
+    tools.execute.mockImplementation(async (_n: string, _a: unknown, ctx: { pending?: unknown }) => {
+      ctx.pending = pending;
+      return { ok: true };
+    });
+    expect(await service.chat('بدي أأجر', undefined, 7)).toEqual({ reply: 'هاد ملخص طلبك', pending_action: pending });
+  });
+
   it('caps tool calls per request', async () => {
     const many = {
       content: { role: 'model', parts: Array.from({ length: 9 }, () => ({ functionCall: { name: 'search_games', args: {} } })) } as GeminiContent,
@@ -64,7 +74,7 @@ describe('AssistantService.chat', () => {
 
   it('stops after the round limit and never loops forever', async () => {
     const { service, gemini } = setup(Array.from({ length: 6 }, () => call('search_games', {})));
-    const reply = await service.chat('x', undefined, undefined);
+    const { reply } = await service.chat('x', undefined, undefined);
     expect(gemini.generate).toHaveBeenCalledTimes(4);
     expect(reply).toMatch(/ما قدرت جاوب/);
     expect(gemini.generate.mock.calls[3][2]).toEqual([]); // last round has no tools
@@ -74,7 +84,7 @@ describe('AssistantService.chat', () => {
     for (const err of [Object.assign(new Error('Too Many Requests'), { status: 429 }), new Error('503 Service Unavailable')]) {
       const { service, gemini } = setup([]);
       gemini.generate.mockRejectedValue(err);
-      const reply = await service.chat('x', undefined, undefined);
+      const { reply } = await service.chat('x', undefined, undefined);
       expect(reply).toBe('حاول بعد قليل 🙏');
       expect(reply).not.toMatch(/429|503|Too Many|Unavailable/);
     }
@@ -82,7 +92,7 @@ describe('AssistantService.chat', () => {
 
   it('returns a safe fallback for a blocked or empty model answer', async () => {
     const { service } = setup([{ content: null, blocked: true }]);
-    expect(await service.chat('x', undefined, undefined)).toMatch(/ما قدرت جاوب/);
+    expect((await service.chat('x', undefined, undefined)).reply).toMatch(/ما قدرت جاوب/);
   });
 
   it('sanitises the untrusted history before it reaches the model', async () => {

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { PendingAction } from './actions/order-summary.js';
 import { AuthService } from '../auth/auth.service.js';
 import {
   MAX_REPLY_CHARS,
@@ -11,6 +12,12 @@ import { AssistantToolsService, type ToolContext } from './assistant-tools.servi
 import { GeminiClient, type GeminiContent, type GeminiPart } from './gemini.client.js';
 import { cleanText, sanitizeConversation, type ChatTurn } from './input-guard.js';
 import { buildSystemPrompt, loadKnowledge } from './system-prompt.js';
+
+export interface ChatResult {
+  reply: string;
+  /** An order waiting for the customer's confirm button, if the assistant prepared one this turn. */
+  pending_action?: PendingAction;
+}
 
 @Injectable()
 export class AssistantService {
@@ -27,7 +34,7 @@ export class AssistantService {
    * One chat turn. `sessionUserId` is the server-side session user (or undefined); it is the
    * only identity the tools ever see.
    */
-  async chat(message: string, history: ChatTurn[] | undefined, sessionUserId: number | undefined): Promise<string> {
+  async chat(message: string, history: ChatTurn[] | undefined, sessionUserId: number | undefined): Promise<ChatResult> {
     const ctx = await this.context(sessionUserId);
     const turns = sanitizeConversation(history, message);
     const contents: GeminiContent[] = turns.map((t) => ({
@@ -45,15 +52,15 @@ export class AssistantService {
       } catch (error) {
         // Quota, timeout, missing key, provider outage: the customer only ever sees a friendly retry message.
         this.logger.warn(`Model unavailable: ${(error as Error).message}`);
-        return RETRY_LATER_MESSAGE;
+        return { reply: RETRY_LATER_MESSAGE };
       }
-      if (!result.content) return REFUSAL_FALLBACK;
+      if (!result.content) return { reply: REFUSAL_FALLBACK };
 
       const parts = result.content.parts ?? [];
       const toolCalls = parts.filter((p) => p.functionCall);
       if (!toolCalls.length) {
         const text = cleanText(parts.map((p) => p.text ?? '').join(''), MAX_REPLY_CHARS);
-        return text || REFUSAL_FALLBACK;
+        return { reply: text || REFUSAL_FALLBACK, ...(ctx.pending ? { pending_action: ctx.pending } : {}) };
       }
 
       // Keep the model turn exactly as returned (thought signatures must round-trip).
@@ -76,7 +83,7 @@ export class AssistantService {
       contents.push({ role: 'user', parts: responses });
     }
     this.logger.warn('Tool round limit reached');
-    return REFUSAL_FALLBACK;
+    return { reply: REFUSAL_FALLBACK, ...(ctx.pending ? { pending_action: ctx.pending } : {}) };
   }
 
   /** Personal tools are offered only to an active, verified customer session. */

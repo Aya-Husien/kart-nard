@@ -8,6 +8,8 @@ import { OrdersService } from '../orders/orders.service.js';
 import { OrderStatus } from '../orders/enums/order-status.enum.js';
 import type { OrderQueryDto } from '../orders/dto/order-query.dto.js';
 import type { GameQueryDto } from '../../games/dto/game-query.dto.js';
+import { OrderActionsService } from './actions/order-actions.service.js';
+import type { PendingAction } from './actions/order-summary.js';
 import type { GeminiToolDeclaration } from './gemini.client.js';
 import { MAX_GAMES_IN_RESULT, MAX_ORDERS_IN_RESULT, MIN_POPULAR_ORDERS } from './assistant.constants.js';
 import { cleanDataText, enumArg, intArg, numArg } from './input-guard.js';
@@ -15,6 +17,8 @@ import { cleanDataText, enumArg, intArg, numArg } from './input-guard.js';
 /** Who is asking. `userId` comes from the server session only; the model can never set it. */
 export interface ToolContext {
   userId?: number;
+  /** Set by prepare_order; returned to the frontend next to the reply so it can show the confirm button. */
+  pending?: PendingAction;
 }
 
 type Args = Record<string, unknown>;
@@ -68,6 +72,30 @@ const PUBLIC_TOOLS: GeminiToolDeclaration[] = [
 
 const PERSONAL_TOOLS: GeminiToolDeclaration[] = [
   {
+    name: 'prepare_order',
+    description:
+      'Check a rental or purchase order and prepare it for the customer to confirm with a button. It does NOT create the order. ' +
+      'Call it only after the customer gave every detail. Never guess dates, quantities or the address.',
+    parameters: {
+      ...obj({
+        order_type: T('STRING', 'RENTAL or PURCHASE', { enum: ['RENTAL', 'PURCHASE'] }),
+        items: {
+          type: 'ARRAY',
+          description: 'Up to 7 games',
+          items: obj({
+            game_id: T('INTEGER', 'Game id from search_games / get_game_details'),
+            quantity: T('INTEGER', 'Copies (default 1)'),
+            start_date: T('STRING', 'RENTAL only: YYYY-MM-DD, from today up to 7 days ahead'),
+            rental_days: T('INTEGER', 'RENTAL only: number of days, 1-30'),
+          }),
+        },
+        address: T('STRING', 'Delivery address written by the customer'),
+        coupon_code: T('STRING', 'Optional coupon code, RENTAL only'),
+      }),
+      required: ['order_type', 'items', 'address'],
+    },
+  },
+  {
     name: 'get_my_orders',
     description: "The signed-in customer's own latest orders (id, type, status, total, date). Takes no user identifier.",
     parameters: obj({ status: T('STRING', 'Filter by status', { enum: Object.values(OrderStatus) }) }),
@@ -86,6 +114,7 @@ export class AssistantToolsService {
     private readonly packages: PackagesService,
     private readonly statistics: StatisticsService,
     private readonly orders: OrdersService,
+    private readonly actions: OrderActionsService,
   ) {}
 
   /** Tools the model may see. Personal tools exist only for a signed-in customer. */
@@ -106,6 +135,7 @@ export class AssistantToolsService {
         case 'get_top_rated_games': return await this.topRated();
         case 'get_packages': return await this.listPackages(args);
         case 'get_my_orders': return await this.myOrders(args, ctx);
+        case 'prepare_order': return await this.prepareOrder(args, ctx);
         default: return { error: 'unknown_tool' };
       }
     } catch (error) {
@@ -197,6 +227,22 @@ export class AssistantToolsService {
         max_c_games: p.max_c_games,
         monthly_price: p.monthly_price,
       })),
+    };
+  }
+
+  /** Quotes and stores a draft. The order is only created later, by the confirm button. */
+  private async prepareOrder(a: Args, ctx: ToolContext): Promise<Result> {
+    if (!ctx.userId) return { error: 'login_required' };
+    const res = await this.actions.prepare(ctx.userId, a);
+    if (!res.ok) {
+      return { ok: false, user_message: res.user_message, ...(res.missing ? { still_needed: res.missing } : {}) };
+    }
+    ctx.pending = res.pending;
+    return {
+      ok: true,
+      summary: res.summary,
+      next_step:
+        'The order is NOT created yet. Show this summary and tell the customer to press the confirm button under the message. You cannot confirm it yourself.',
     };
   }
 

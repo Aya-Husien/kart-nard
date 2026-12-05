@@ -10,7 +10,7 @@ const card = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('AssistantToolsService', () => {
-  let games: any, categories: any, packages: any, statistics: any, orders: any;
+  let games: any, categories: any, packages: any, statistics: any, orders: any, actions: any;
   let tools: AssistantToolsService;
 
   beforeEach(() => {
@@ -19,7 +19,8 @@ describe('AssistantToolsService', () => {
     packages = { findAll: vi.fn().mockResolvedValue([]) };
     statistics = { get: vi.fn() };
     orders = { findAll: vi.fn().mockResolvedValue({ items: [] }) };
-    tools = new AssistantToolsService(games, categories, packages, statistics, orders);
+    actions = { prepare: vi.fn() };
+    tools = new AssistantToolsService(games, categories, packages, statistics, orders, actions);
   });
 
   describe('exposure', () => {
@@ -36,6 +37,35 @@ describe('AssistantToolsService', () => {
       for (const d of tools.declarations({ userId: 1 })) {
         expect(JSON.stringify(d.parameters ?? {})).not.toMatch(/user_?id|email/i);
       }
+    });
+  });
+
+  describe('prepare_order', () => {
+    it('is hidden from anonymous visitors', async () => {
+      expect(tools.declarations({}).map((d) => d.name)).not.toContain('prepare_order');
+      expect(await tools.execute('prepare_order', {}, {})).toEqual({ error: 'unknown_tool' });
+      expect(actions.prepare).not.toHaveBeenCalled();
+    });
+    it('uses the session user, hands the draft to the context and hides the draft id from the model', async () => {
+      const pending = { draft_id: 'secret-id', expires_in_seconds: 600, summary: { total: '4.00' } };
+      actions.prepare.mockResolvedValue({ ok: true, summary: { total: '4.00' }, pending });
+      const ctx: { userId: number; pending?: unknown } = { userId: 7 };
+      const res = await tools.execute('prepare_order', { user_id: 999, order_type: 'RENTAL' }, ctx);
+      expect(actions.prepare.mock.calls[0][0]).toBe(7);
+      expect(ctx.pending).toBe(pending);
+      expect(JSON.stringify(res)).not.toContain('secret-id');
+      expect(res).toMatchObject({ ok: true });
+    });
+    it('passes only the friendly message (and what is missing) to the model on failure', async () => {
+      actions.prepare.mockResolvedValue({ ok: false, user_message: 'ما في كمية كافية', missing: ['address'] });
+      expect(await tools.execute('prepare_order', {}, { userId: 7 })).toEqual({
+        ok: false,
+        user_message: 'ما في كمية كافية',
+        still_needed: ['address'],
+      });
+    });
+    it('offers no tool that takes a user id even with prepare_order', () => {
+      for (const d of tools.declarations({ userId: 1 })) expect(JSON.stringify(d.parameters ?? {})).not.toMatch(/user_?id|email/i);
     });
   });
 

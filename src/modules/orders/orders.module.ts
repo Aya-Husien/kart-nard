@@ -45,6 +45,6 @@ import { RentalRemindersModule } from '../rental-reminders/rental-reminders.modu
     AdminOrdersGuard,
     ReturnInspectionService,
   ],
-  exports: [OrdersService],
+  exports: [OrdersService, OrderInventoryService, OrderPricingService, OrderCouponService],
 })
 export class OrdersModule { }

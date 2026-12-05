@@ -6,6 +6,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -43,7 +44,51 @@ export class ChatRequestDto {
   history?: ChatTurnDto[];
 }
 
+export class PendingActionDto {
+  @ApiProperty({ description: 'Send it to POST /assistant/confirm (or /cancel) when the customer presses the button' })
+  draft_id!: string;
+
+  @ApiProperty({ example: 600 })
+  expires_in_seconds!: number;
+
+  @ApiProperty({
+    description:
+      'What will be created: order_type, items (name, quantity, unit_price, line_total, rental_days/start_date/end_date for rentals), address, coupon_code, subtotal, discount, total',
+    type: 'object',
+    additionalProperties: true,
+  })
+  summary!: object;
+}
+
 export class ChatResponseDto {
   @ApiProperty()
   reply!: string;
+
+  @ApiPropertyOptional({ type: () => PendingActionDto, description: 'Present when an order is waiting for the confirm button' })
+  pending_action?: PendingActionDto;
+}
+
+export class DraftActionDto {
+  @ApiProperty({ description: 'draft_id from pending_action' })
+  @IsUUID()
+  draft_id!: string;
+}
+
+export class ConfirmResponseDto {
+  @ApiProperty({ enum: ['created', 'failed', 'expired'] })
+  status!: 'created' | 'failed' | 'expired';
+
+  @ApiProperty({ description: 'Friendly text to show to the customer. Never a raw error.' })
+  message!: string;
+
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
+  order?: { id: number; status: string; total_amount: number };
+}
+
+export class CancelResponseDto {
+  @ApiProperty()
+  cancelled!: boolean;
+
+  @ApiProperty()
+  message!: string;
 }
