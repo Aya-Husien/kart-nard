@@ -5,8 +5,10 @@ describe('system prompt', () => {
   it('loads every knowledge file', () => {
     const knowledge = loadKnowledge();
     expect(knowledge).toContain('كارت ونارد');
-    expect(knowledge).toContain('خطوات تنفيذ الطلب');
+    expect(knowledge).toContain('الطلب العادي');
     expect(knowledge).toContain('استرداد 90%');
+    expect(knowledge).toContain('72 ساعة');
+    expect(knowledge).toContain('الشراء (PURCHASE)');
   });
   it('carries the refusal, injection and recommendation rules', () => {
     const prompt = buildSystemPrompt('KNOWLEDGE', new Date('2026-12-05T10:00:00Z'));
