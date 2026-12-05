@@ -51,7 +51,7 @@ const PUBLIC_TOOLS: GeminiToolDeclaration[] = [
       level_game: T('STRING', 'Difficulty', { enum: [...GAME_LEVELS] }),
       age: T('INTEGER', "Player's age: only games with min_age <= age."),
       players: T('INTEGER', 'Number of players the game must support.'),
-      max_price: T('NUMBER', 'Max rental price per day.'),
+      max_price: T('NUMBER', 'Max rental price per day, in Syrian pounds (SYP).'),
       max_duration: T('INTEGER', 'Max play duration in minutes.'),
       available_only: T('BOOLEAN', 'Only games in stock (default true).'),
     }),
@@ -94,7 +94,7 @@ const PUBLIC_TOOLS: GeminiToolDeclaration[] = [
   },
   {
     name: 'get_packages',
-    description: 'Active subscription packages with price and games per week.',
+    description: 'Active subscription packages with monthly price in Syrian pounds (SYP) and games per week.',
     parameters: obj({ kind: T('STRING', 'B2C (individuals) or B2B (cafes)', { enum: [...PACKAGE_KINDS] }) }),
   },
 ];

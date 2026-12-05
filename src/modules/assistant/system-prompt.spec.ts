@@ -5,6 +5,7 @@ describe('system prompt', () => {
   it('loads every knowledge file', () => {
     const knowledge = loadKnowledge();
     expect(knowledge).toContain('كارت ونارد');
+    expect(knowledge).toContain('بالليرة السورية (SYP)');
     expect(knowledge).toContain('الطلب العادي');
     expect(knowledge).toContain('استرداد 90%');
     expect(knowledge).toContain('72 ساعة');
@@ -25,6 +26,11 @@ describe('system prompt', () => {
     expect(prompt).toContain('show_games');
     expect(prompt).toContain('لا تذكر خطوات التسجيل');
     expect(prompt).toContain('ما عندي معلومة');
+    // Prices are Syrian pounds: the model must not pick a currency on its own (it wrote Egyptian pounds).
+    expect(prompt).toContain('ليرة سورية');
+    expect(prompt).toContain('SYP');
+    expect(prompt).toContain('لا تستعمل أبداً جنيه');
+    expect(prompt).not.toContain('بدون عملة');
     expect(prompt).toContain('2026-12-05');
     expect(prompt).toContain('KNOWLEDGE');
   });
