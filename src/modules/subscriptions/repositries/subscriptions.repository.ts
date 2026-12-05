@@ -51,17 +51,7 @@ export interface MarkSubscriptionApprovedData {
   approvedAt: Date;
   selectionDeadlineAt: Date;
 }
-@Injectable()
-export class SubscriptionsRepository {
-  constructor(
-    @InjectConnection() private readonly db: Sequelize,
-    @InjectModel(Subscription)
-    private readonly subscriptions: typeof Subscription,
-  ) {}
-
-  listForAdmin(filter: { status?: SubscriptionStatus; cursor?: number; limit: number }) {
-    return this.db.query<Record<string, unknown>>(
-      `SELECT
+const ADMIN_SUBSCRIPTION_SELECT = `SELECT
          s.id, s.user_id, s.package_id, s.cafe_id, s.status,
          s.package_price_snapshot, s.handled_by, s.admin_approved_at,
          s.selection_deadline_at, s.games_finalized_at, s.first_delivery_at,
@@ -76,7 +66,19 @@ export class SubscriptionsRepository {
        INNER JOIN users u ON u.id = s.user_id
        INNER JOIN packages p ON p.id = s.package_id
        LEFT JOIN cafes c ON c.id = s.cafe_id
-       LEFT JOIN users h ON h.id = s.handled_by
+       LEFT JOIN users h ON h.id = s.handled_by`;
+
+@Injectable()
+export class SubscriptionsRepository {
+  constructor(
+    @InjectConnection() private readonly db: Sequelize,
+    @InjectModel(Subscription)
+    private readonly subscriptions: typeof Subscription,
+  ) {}
+
+  listForAdmin(filter: { status?: SubscriptionStatus; cursor?: number; limit: number }) {
+    return this.db.query<Record<string, unknown>>(
+      `${ADMIN_SUBSCRIPTION_SELECT}
        WHERE ($status::text IS NULL OR s.status::text = $status::text)
          AND ($cursor::int IS NULL OR s.id < $cursor::int)
        ORDER BY s.id DESC
@@ -90,6 +92,15 @@ export class SubscriptionsRepository {
         type: QueryTypes.SELECT,
       },
     );
+  }
+
+  async findOneForAdmin(id: number): Promise<Record<string, unknown> | undefined> {
+    const rows = await this.db.query<Record<string, unknown>>(
+      `${ADMIN_SUBSCRIPTION_SELECT}
+       WHERE s.id = $id`,
+      { bind: { id }, type: QueryTypes.SELECT },
+    );
+    return rows[0];
   }
 
   listMine(userId: number) {
