@@ -9,7 +9,7 @@ import { CustomerOrdersGuard } from '../orders/guards/order-role.guard.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { PackagesModule } from '../packages/packages.module.js';
 import { StatisticsModule } from '../statistics/statistics.module.js';
-import { GamesModule } from '../../games/games.module.js';
+import { GamesModule } from '../games/games.module.js';
 import { ASSISTANT_REDIS, DraftStore } from './actions/draft.store.js';
 import { OrderActionsService } from './actions/order-actions.service.js';
 import { AssistantController } from './assistant.controller.js';

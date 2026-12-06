@@ -35,7 +35,8 @@ export class AssistantController {
     summary: 'Ask the shop assistant',
     description:
       'Signed-in users only (session cookie). Stateless: the frontend sends the last turns. ' +
-      'When the assistant prepared an order, `pending_action` is returned: show its summary with a Confirm button.',
+      'When the assistant prepared an order, `pending_action` is returned: show its summary with a Confirm button. ' +
+      'When it recommended games, `games` is returned: show them as cards under the reply.',
   })
   @ApiOkResponse({ type: ChatResponseDto })
   chat(@Body() dto: ChatRequestDto, @Req() req: Request): Promise<ChatResponseDto> {

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { GameListItemDto } from '../../../games/dto/game-list-item.dto.js';
-import type { Game } from '../../../games/game.model.js';
+import { GameListItemDto } from '../../games/dto/game-list-item.dto.js';
+import type { Game } from '../../games/game.model.js';
 import { MediaResponseDto } from '../../media/dto/media-response.dto.js';
 import type { Media } from '../../media/media.model.js';
 import type { Cafe } from '../cafe.model.js';

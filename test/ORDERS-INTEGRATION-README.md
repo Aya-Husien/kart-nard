@@ -52,7 +52,7 @@ Dates are offsets from today's Damascus date; the return date is excluded from t
 | 2 | 2 copies, days 1–3 | 3 copies, days 5–7 | Rejected |
 | 5 | 3 copies, days 1–3; 3 copies, days 4–6 | 2 copies, days 2–5 | Accepted: peak is 5, not 8 |
 
-Also covers date limits (7 days ahead, 30 days duration), simultaneous requests, rejected order rollback, pricing, authorization, delivery delays, overdue returns, purchase eligibility, coupons and database constraints. Return/inspection fixtures use SQL to simulate events because the return API is not yet implemented.
+Also covers date limits (7 days ahead, 30 days duration), simultaneous requests, rejected order rollback, pricing, authorization, delivery delays, overdue returns, direct purchases (no prior rental needed), coupons and database constraints. Return/inspection fixtures use SQL to simulate events because the return API is not yet implemented.
 
 ## If something fails
 

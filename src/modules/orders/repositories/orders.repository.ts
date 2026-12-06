@@ -76,26 +76,6 @@ export class OrdersRepository {
     return new Map(rows.map((row) => [row.game_id, row]));
   }
 
-  async eligibleGameIds(
-    userId: number,
-    ids: number[],
-    transaction: Transaction,
-  ) {
-    const rows = await this.select<{ game_id: number }>(
-      `SELECT DISTINCT oi.game_id
-       FROM order_items oi
-       JOIN orders o ON o.id = oi.order_id
-       JOIN rentals r ON r.order_item_id = oi.id
-       JOIN return_inspections ri ON ri.rental_id = r.id
-       WHERE o.user_id = $userId AND oi.game_id = ANY($ids::int[])
-         AND oi.item_type = 'RENTAL' AND oi.status = 'COMPLETED'
-         AND r.actual_return_date IS NOT NULL`,
-      { userId, ids },
-      transaction,
-    );
-    return new Set(rows.map((row) => row.game_id));
-  }
-
   createOrder(data: NewOrder, transaction: Transaction): Promise<Order> {
     return this.orders.create({ ...data }, { transaction });
   }

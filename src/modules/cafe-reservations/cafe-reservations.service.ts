@@ -19,6 +19,7 @@ import {
   CAFE_BOOKING_DURATION_MINUTES,
   CAFE_BOOKING_TIME_ZONE,
 } from './cafe-reservation.constants.js';
+import { MyCafeReservationDto } from './dto/my-cafe-reservation.dto.js';
 @Injectable()
 export class CafeReservationsService {
   constructor(
@@ -183,6 +184,13 @@ export class CafeReservationsService {
       });
     }
   }
+
+  /** The signed-in customer's cafe reservations, latest booking date/time first. */
+  async findMine(userId: number): Promise<MyCafeReservationDto[]> {
+    const rows = await this.repository.findByUser(userId);
+    return rows.map((row) => MyCafeReservationDto.from(row));
+  }
+
   async cancelByUser(
   reservationId: number,
   userId: number,

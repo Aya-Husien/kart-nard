@@ -10,7 +10,7 @@ const one = (f = file(png), primaryIndex?: number) => ({ ownerType: 'GAME' as co
 
 describe('MediaService', () => {
   const tx = { id: 'tx' };
-  const model = { create: vi.fn(), update: vi.fn(), findOne: vi.fn() , findAll: vi.fn()};
+  const model = { create: vi.fn(), update: vi.fn(), findOne: vi.fn(), findAll: vi.fn(), count: vi.fn() };
   const sequelize = { transaction: vi.fn() };
   const storage = { save: vi.fn(), delete: vi.fn() };
   let service: MediaService;
@@ -22,6 +22,7 @@ describe('MediaService', () => {
     sequelize.transaction.mockImplementation(async (cb) => cb(tx));
     model.update.mockResolvedValue([1]);
     model.create.mockImplementation(async (v) => ({ id: 1, ...v }));
+    model.count.mockResolvedValue(0);
     service = new MediaService(model as never, sequelize as never, storage as never);
   });
 
@@ -108,12 +109,55 @@ describe('MediaService', () => {
     expect(model.findOne).toHaveBeenCalledWith({ where: { id: 99, owner_type: 'GAME', owner_id: 5 } });
   });
 
-  it('remove deletes row then file', async () => {
+  it('remove deletes row then file when no other row uses it', async () => {
     const destroy = vi.fn().mockResolvedValue(undefined);
     model.findOne.mockResolvedValue({ media_url: 'game/u.png', destroy });
     await service.remove('GAME', 5, 1);
     expect(destroy).toHaveBeenCalled();
+    expect(model.count).toHaveBeenCalledWith({ where: { media_url: 'game/u.png' } });
+    expect(destroy.mock.invocationCallOrder[0]).toBeLessThan(model.count.mock.invocationCallOrder[0]);
     expect(storage.delete).toHaveBeenCalledWith('game/u.png');
+  });
+
+  it('remove keeps a file that another media row still uses', async () => {
+    const destroy = vi.fn().mockResolvedValue(undefined);
+    model.findOne.mockResolvedValue({ media_url: 'game/shared.png', destroy });
+    model.count.mockResolvedValue(2);
+    await service.remove('GAME', 5, 1);
+    expect(destroy).toHaveBeenCalled();
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  it('remove keeps the file when the usage check fails', async () => {
+    model.findOne.mockResolvedValue({ media_url: 'game/u.png', destroy: vi.fn().mockResolvedValue(undefined) });
+    model.count.mockRejectedValue(new Error('db down'));
+    await expect(service.remove('GAME', 5, 1)).resolves.toBeUndefined();
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  describe('removeInTransaction', () => {
+    const run = async (usedBy: number) => {
+      const hooks: (() => Promise<void>)[] = [];
+      const trx = { LOCK: { UPDATE: 'UPDATE' }, afterCommit: (fn: () => Promise<void>) => hooks.push(fn) };
+      const destroy = vi.fn().mockResolvedValue(undefined);
+      model.findOne.mockResolvedValue({ media_url: 'cafe/p.png', destroy });
+      model.count.mockResolvedValue(usedBy);
+      await service.removeInTransaction('CAFE', 3, 8, trx as never);
+      expect(destroy).toHaveBeenCalledWith({ transaction: trx });
+      expect(storage.delete).not.toHaveBeenCalled(); // nothing on disk before commit
+      for (const hook of hooks) await hook();
+    };
+
+    it('deletes the file after commit when it is no longer used', async () => {
+      await run(0);
+      expect(model.count).toHaveBeenCalledWith({ where: { media_url: 'cafe/p.png' } });
+      expect(storage.delete).toHaveBeenCalledWith('cafe/p.png');
+    });
+
+    it('keeps the file after commit when another row shares it', async () => {
+      await run(1);
+      expect(storage.delete).not.toHaveBeenCalled();
+    });
   });
     describe('findByOwners', () => {
     it('returns an empty map without querying when ids are empty', async () => {

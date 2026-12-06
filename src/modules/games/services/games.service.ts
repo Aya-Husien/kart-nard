@@ -2,17 +2,17 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { CreateGameDto } from '../dto/create-game.dto.js';
 import { UpdateGameDto } from '../dto/update-game.dto.js';
 import { Op, Sequelize, type WhereOptions } from 'sequelize';
-import { ReviewsService } from '../../modules/reviews/reviews.service.js';
+import { ReviewsService } from '../../reviews/reviews.service.js';
 import { InjectModel } from '@nestjs/sequelize';
-import { TopRatedGameDto } from '../../modules/reviews/top-rated-game.dto.js';
+import { TopRatedGameDto } from '../../reviews/top-rated-game.dto.js';
 import { GAMES_PAGE_SIZE, TOP_RATED_LIMIT, TOP_RATED_MIN_REVIEWS_EXCLUSIVE } from '../games.constants.js';
-import type { Media } from '../../modules/media/media.model.js';
+import type { Media } from '../../media/media.model.js';
 import { GameQueryDto } from '../dto/game-query.dto.js';
 import { GamePageDto } from '../dto/game-page.dto.js';
 import { GameListItemDto } from '../dto/game-list-item.dto.js';
 import { type CursorPosition, decodeCursor, encodeCursor, filtersHash } from '../games-cursor.js';
 import { PG_TRANSLATE_FROM, PG_TRANSLATE_TO, containsPattern, searchTerms } from '../arabic-search.js';
-import { MediaService } from '../../modules/media/media.service.js';
+import { MediaService } from '../../media/media.service.js';
 import { Game } from '../game.model.js';
 import { GameDetailDto } from '../dto/game-detailes.dto.js';
 

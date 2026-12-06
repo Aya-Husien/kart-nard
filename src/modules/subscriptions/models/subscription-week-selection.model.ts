@@ -7,7 +7,7 @@ import {
   BelongsTo,
 } from 'sequelize-typescript';
 import { Subscription } from './subscription.model.js';
-import { Game } from '../../../games/game.model.js';
+import { Game } from '../../games/game.model.js';
 
 @Table({
   tableName: 'subscription_week_selections',

@@ -62,22 +62,38 @@ describe('AssistantService.chat', () => {
     expect(await service.chat('بدي أأجر', undefined, 7)).toEqual({ reply: 'هاد ملخص طلبك', pending_action: pending });
   });
 
+  it('returns the game cards next to the reply, and nothing extra when there are none', async () => {
+    const { service, tools } = setup([call('show_games', { items: [{ game_id: 1 }] }), text('هدول بيناسبوكم')]);
+    const cards = [{ game_id: 1, name: 'Catan' }];
+    tools.execute.mockImplementation(async (_n: string, _a: unknown, ctx: { cards?: unknown }) => {
+      ctx.cards = cards;
+      return { shown: ['Catan'] };
+    });
+    expect(await service.chat('لعبة لأربعة', undefined, undefined)).toEqual({ reply: 'هدول بيناسبوكم', games: cards });
+    const empty = setup([call('show_games', {}), text('ما لقيت')]);
+    empty.tools.execute.mockImplementation(async (_n: string, _a: unknown, ctx: { cards?: unknown }) => {
+      ctx.cards = [];
+      return { shown: [] };
+    });
+    expect(await empty.service.chat('x', undefined, undefined)).toEqual({ reply: 'ما لقيت' });
+  });
+
   it('caps tool calls per request', async () => {
     const many = {
-      content: { role: 'model', parts: Array.from({ length: 9 }, () => ({ functionCall: { name: 'search_games', args: {} } })) } as GeminiContent,
+      content: { role: 'model', parts: Array.from({ length: 11 }, () => ({ functionCall: { name: 'search_games', args: {} } })) } as GeminiContent,
       blocked: false,
     };
     const { service, tools } = setup([many, text('done')]);
     await service.chat('x', undefined, undefined);
-    expect(tools.execute).toHaveBeenCalledTimes(6);
+    expect(tools.execute).toHaveBeenCalledTimes(8);
   });
 
   it('stops after the round limit and never loops forever', async () => {
-    const { service, gemini } = setup(Array.from({ length: 6 }, () => call('search_games', {})));
+    const { service, gemini } = setup(Array.from({ length: 7 }, () => call('search_games', {})));
     const { reply } = await service.chat('x', undefined, undefined);
-    expect(gemini.generate).toHaveBeenCalledTimes(4);
+    expect(gemini.generate).toHaveBeenCalledTimes(5);
     expect(reply).toMatch(/ما قدرت جاوب/);
-    expect(gemini.generate.mock.calls[3][2]).toEqual([]); // last round has no tools
+    expect(gemini.generate.mock.calls[4][2]).toEqual([]); // last round has no tools
   });
 
   it('turns any model failure (quota, outage, no key) into a friendly retry message', async () => {

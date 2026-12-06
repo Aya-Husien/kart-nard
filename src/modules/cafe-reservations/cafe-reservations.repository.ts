@@ -7,6 +7,7 @@ import { CafeGame } from '../cafe/cafe-game.model.js';
 import { CafeBookingSlot } from './models/cafe-booking-slot.model.js';
 import { CafeGameReservation } from './models/cafe-game-reservation.model.js';
 import { CAFE_BOOKING_DURATION_MINUTES, CAFE_BOOKING_TIME_ZONE } from './cafe-reservation.constants.js';
+import type { MyCafeReservationRow } from './dto/my-cafe-reservation.dto.js';
 
 export interface AvailableSlotRow {
   start_time: string;
@@ -158,6 +159,47 @@ export class CafeReservationsRepository {
 }
   getConnection(): Sequelize {
     return this.db;
+  }
+
+  /** A customer's own reservations with cafe and game details, latest booking first. */
+  async findByUser(userId: number, limit = 100): Promise<MyCafeReservationRow[]> {
+    return this.db.query<MyCafeReservationRow>(
+      `SELECT r.id,
+              c.id AS cafe_id,
+              c.name AS cafe_name,
+              c.address AS cafe_address,
+              g.id AS game_id,
+              g.name AS game_name,
+              m.media_url AS game_image_path,
+              to_char(r.starts_at AT TIME ZONE :timeZone, 'YYYY-MM-DD') AS date,
+              to_char(r.starts_at AT TIME ZONE :timeZone, 'HH24:MI') AS start_time,
+              to_char(r.ends_at AT TIME ZONE :timeZone, 'HH24:MI') AS end_time,
+              r.players_count,
+              r.customer_name,
+              r.customer_phone,
+              r.status,
+              r.created_at
+       FROM cafe_game_reservations r
+       INNER JOIN cafe_games cg ON cg.id = r.cafe_game_id
+       INNER JOIN cafes c ON c.id = cg.cafe_id
+       INNER JOIN games g ON g.id = cg.game_id
+       LEFT JOIN LATERAL (
+         SELECT media_url
+         FROM media
+         WHERE owner_type = 'GAME'
+           AND owner_id = g.id
+           AND is_primary = true
+         ORDER BY id
+         LIMIT 1
+       ) m ON true
+       WHERE r.user_id = :userId
+       ORDER BY r.starts_at DESC, r.id DESC
+       LIMIT :limit`,
+      {
+        replacements: { userId, limit, timeZone: CAFE_BOOKING_TIME_ZONE },
+        type: QueryTypes.SELECT,
+      },
+    );
   }
     /**
    * Completes a confirmed reservation only when its end time has passed.

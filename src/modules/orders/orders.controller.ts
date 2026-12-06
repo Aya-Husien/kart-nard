@@ -71,8 +71,8 @@ export class OrdersController {
 
       Purchase rules:
       - Rental dates and duration must not be provided.
-      - Customer must have previously completed a rental
-        of the requested game.
+      - Open to every customer: no previous rental of the game is required.
+      - Stock is checked; a purchase cannot take a copy already reserved for a rental.
     `,
   })
   @ApiBody({

@@ -5,15 +5,15 @@ import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Op, QueryTypes, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { Game } from '../game.model.js';
-import { Media } from '../../modules/media/media.model.js';
-import { MediaService, type UploadedFileLike } from '../../modules/media/media.service.js';
+import { Media } from '../../media/media.model.js';
+import { MediaService, type UploadedFileLike } from '../../media/media.service.js';
 import { AdminCreateGameDto } from '../dto/admin-create-game.dto.js';
 import { AdminUpdateGameDto } from '../dto/admin-update-game.dto.js';
 import { AdminGameResponseDto } from '../dto/admin-game-response.dto.js';
-import { detectFileType } from '../../modules/media/file-type.detector.js';
+import { detectFileType } from '../../media/file-type.detector.js';
 import { AddGameMediaDto } from '../dto/add-game-media.dto.js';
-import { OrderItemStatus } from '../../modules/order-items/enums/order-item-status.enum.js';
-import { MediaResponseDto } from '../../modules/media/dto/media-response.dto.js';
+import { OrderItemStatus } from '../../order-items/enums/order-item-status.enum.js';
+import { MediaResponseDto } from '../../media/dto/media-response.dto.js';
 
 const BLOCKING_RENTAL_ITEM_STATUSES: OrderItemStatus[] = [
   OrderItemStatus.PENDING,

@@ -5,7 +5,7 @@ import { GamesService } from './services/games.service.js';
 import { GAMES_PAGE_SIZE } from './games.constants.js';
 import { encodeCursor, filtersHash } from './games-cursor.js';
 
-vi.mock('../modules/media/media-url.js', () => ({
+vi.mock('../media/media-url.js', () => ({
   toPublicUrl: (p: string) => `http://cdn/${p}`,
 }));
 
