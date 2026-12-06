@@ -7,7 +7,7 @@ import { ISSUE_LOYALTY_SQL, COUPON_STATUS_SQL } from '../src/modules/coupons/cou
 // no real orders, users or coupons are modified.
 const url = process.env.COUPONS_TEST_DATABASE_URL;
 
-test('loyalty SQL: eligibility, rollback, repeat rewards and coupon expiry', { skip: !url }, async () => {
+await test('loyalty SQL: eligibility, rollback, repeat rewards and coupon expiry', { skip: !url }, async () => {
   const db = new Sequelize(url!, { logging: false });
   try {
     await db.transaction(async (transaction) => {
