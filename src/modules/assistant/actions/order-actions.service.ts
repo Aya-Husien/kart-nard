@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/sequelize';
 import { Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
-import { GamesService } from '../../../games/services/games.service.js';
+import { GamesService } from '../../games/services/games.service.js';
 import { addDays, bookingToday, MAX_ADVANCE_DAYS, MAX_RENTAL_DAYS, dateDay } from '../../orders/booking/booking-date.policy.js';
 import type { CreateOrderDto } from '../../orders/dto/create-order.dto.js';
 import { OrderType } from '../../orders/enums/order-type.enum.js';
@@ -174,7 +174,7 @@ export class OrderActionsService {
   private async quote(userId: number, dto: CreateOrderDto, names: ReadonlyMap<number, string>): Promise<OrderSummary> {
     try {
       await this.db.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
-        const games = await this.inventory.validateAvailability(userId, dto, transaction);
+        const games = await this.inventory.validateAvailability( dto, transaction);
         const { rows, total } = this.pricing.calculate(dto, games);
         const coupon = dto.coupon_code ? await this.coupons.apply(userId, dto.coupon_code, total, transaction) : null;
         const discount = coupon?.discount ?? 0n;

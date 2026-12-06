@@ -101,7 +101,7 @@ export class MediaService {
         );
       });
     } catch (err) {
-      await this.storage.delete(path).catch((e) => this.logger.error(`Orphan file left: ${path}`, e?.stack));
+      await this.deleteFileIfUnused(path);
       if (isPrimary && err instanceof UniqueConstraintError) {
         throw new ConflictException({
           code: 'PRIMARY_CONFLICT',
@@ -192,7 +192,7 @@ export class MediaService {
     const row = await this.mediaModel.findOne({ where: { id: mediaId, owner_type: ownerType, owner_id: ownerId } });
     if (!row) throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Media not found' });
     await row.destroy();
-    await this.storage.delete(row.media_url).catch((e) => this.logger.error(`Orphan file left: ${row.media_url}`, e?.stack));
+    await this.deleteFileIfUnused(row.media_url);
   }
 
   /** Delete the DB row atomically with owner changes; remove the physical file only after commit. */
@@ -206,8 +206,24 @@ export class MediaService {
     const path = row.media_url;
     await row.destroy({ transaction });
     transaction.afterCommit(async () => {
-      await this.storage.delete(path).catch((e) => this.logger.error(`Orphan file left: ${path}`, e?.stack));
+      await this.deleteFileIfUnused(path);
     });
+  }
+
+  /**
+   * Several media rows may point at one stored file (a shared placeholder, or a picture reused
+   * for another owner). Call this after the row is gone: the file is removed only when no other
+   * media row still uses it. `media` is the only table that stores file paths. When the check
+   * itself fails, the file is kept (an orphan file is safer than a broken picture).
+   */
+  private async deleteFileIfUnused(path: string): Promise<void> {
+    try {
+      const stillUsed = await this.mediaModel.count({ where: { media_url: path } });
+      if (stillUsed > 0) return;
+      await this.storage.delete(path);
+    } catch (e) {
+      this.logger.error(`Orphan file left: ${path}`, (e as Error)?.stack);
+    }
   }
   
 async findByOwners(

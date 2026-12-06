@@ -97,6 +97,11 @@ export class AuthService {
     }
     if (!(await verify(user.password, dto.password)))
       throw new UnauthorizedException('Invalid email or password');
+    // A new account stays INACTIVE until its email code is entered. Check that first, so the
+    // app can send the person to the code page (same accounts the resend endpoint accepts).
+    if (!user.email_verified_at &&
+        (user.status === UserStatus.INACTIVE || user.status === UserStatus.ACTIVE))
+      throw new ForbiddenException({ code: 'EMAIL_NOT_VERIFIED', message: 'Email verification required' });
     if (user.status !== UserStatus.ACTIVE)
       throw new ForbiddenException('Account is not active');
     if (!user.email_verified_at)

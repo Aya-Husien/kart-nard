@@ -1,8 +1,8 @@
 // src/games/dto/game-detail.dto.ts
 import { ApiProperty } from '@nestjs/swagger';
-import { MediaResponseDto } from '../../modules/media/dto/media-response.dto.js';
-import { toPublicUrl } from '../../modules/media/media-url.js';
-import type { Media } from '../../modules/media/media.model.js';
+import { MediaResponseDto } from '../../media/dto/media-response.dto.js';
+import { toPublicUrl } from '../../media/media-url.js';
+import type { Media } from '../../media/media.model.js';
 import type { Game } from '../game.model.js';
 import { GameResponseDto } from './game-response.dto.js';
 
