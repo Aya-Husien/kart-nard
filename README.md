@@ -84,11 +84,3 @@ Run from the original project root with original `src/`, `test/`, `scripts/`, mi
 | `npm run test:e2e -- --without-orders` | Other E2E suites without orders |
 
 For full E2E, start **local** PostgreSQL and Redis and set a local `DATABASE_URL` in development `.env`. OTP/reminder tests use local SMTP sinks and isolated queue namespaces. Do not run against production. The runner creates a unique `kart_nard_orders_<12 hex>_test` database, applies real migrations, seeds independent accounts, runs the test API and retains the test database for inspection. Keep `test/` within the runnable project as well as the evaluation test folder. The runner sets its own safety flags and test credentials; do not bypass its checks.
-
-## Scope and provenance
-
-- Source: `last_version.zip` (December 6, 2026), SHA-256 `dffd472c1b451c0d1cc45320f24f62294d2bf99160230b733ec7b3f76abf242a`.
-- 29 application tables, 88 HTTP controller operations; all controller methods accounted for in the static OpenAPI inventory. The JSON is **source-derived**, not a runtime export. See [Swagger instructions](swagger/README.md) for final runtime verification.
-- Ordinary customer order cancellation and Telegram integration are not present. Existing cafe/subscription cancellation and website Gemini draft cancellation are separate operations.
-- Latest archive excludes `.github/`; workflow documentation is based on the earlier supplied version. Current workflow files and actual latest test/CI results should be attached separately. No current build, migrations, tests, production check or benchmark was run for this documentation review.
-- Source and tests were intentionally not copied or modified. Place the original project under `project/`, with original tests also in `test/` for evaluation. Exclude real `.env`, secrets, generated build outputs and `node_modules`.
