@@ -33,6 +33,7 @@ type NewOrder = {
   status: OrderStatus;
   discount_amount: string;
   total_amount: string;
+  security_deposit_total: string;
 };
 
 @Injectable()
@@ -44,10 +45,10 @@ export class OrdersRepository {
   ) {}
 
   // All inventory writers must take game locks in ascending order for multi-game operations.
-  lockGames(ids: number[], transaction: Transaction) {
+  lockGames(ids: number[], transaction: Transaction, lock = true) {
     return this.select<GameRow>(
       `SELECT id, name, status, stock_quantity, rented_quantity, purchase_price, rental_price_per_day
-       FROM games WHERE id = ANY($ids::int[]) ORDER BY id FOR UPDATE`,
+       FROM games WHERE id = ANY($ids::int[]) ORDER BY id${lock ? ' FOR UPDATE' : ''}`,
       { ids },
       transaction,
     );
@@ -76,6 +77,26 @@ export class OrdersRepository {
     return new Map(rows.map((row) => [row.game_id, row]));
   }
 
+  async eligibleGameIds(
+    userId: number,
+    ids: number[],
+    transaction: Transaction,
+  ) {
+    const rows = await this.select<{ game_id: number }>(
+      `SELECT DISTINCT oi.game_id
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       JOIN rentals r ON r.order_item_id = oi.id
+       JOIN return_inspections ri ON ri.rental_id = r.id
+       WHERE o.user_id = $userId AND oi.game_id = ANY($ids::int[])
+         AND oi.item_type = 'RENTAL' AND oi.status = 'COMPLETED'
+         AND r.actual_return_date IS NOT NULL`,
+      { userId, ids },
+      transaction,
+    );
+    return new Set(rows.map((row) => row.game_id));
+  }
+
   createOrder(data: NewOrder, transaction: Transaction): Promise<Order> {
     return this.orders.create({ ...data }, { transaction });
   }
@@ -98,6 +119,8 @@ export class OrdersRepository {
         'order_type',
         'status',
         'total_amount',
+        'discount_amount',
+        'security_deposit_total',
         'subscription_id',
         'week_number',
         'scheduled_delivery_at',
@@ -270,10 +293,10 @@ export class OrdersRepository {
     return reference;
   }
 
-  async lockCoupon(id: number, transaction: Transaction) {
+  async lockCoupon(id: number, transaction: Transaction, lock = true) {
     const [coupon] = await this.select<CouponRow>(
       `SELECT id, status, applicable_to, discount_type, discount_value, min_order_amount,
-       usage_limit, valid_from, valid_until FROM coupons WHERE id = $id FOR UPDATE`,
+       usage_limit, valid_from, valid_until FROM coupons WHERE id = $id${lock ? ' FOR UPDATE' : ''}`,
       { id },
       transaction,
     );
@@ -285,10 +308,11 @@ export class OrdersRepository {
     userId: number,
     code: string,
     transaction: Transaction,
+    lock = true,
   ) {
     const [assigned] = await this.select<UserCouponRow>(
       `SELECT id, coupon_id, is_used, expires_at FROM user_coupons
-       WHERE id = $id AND user_id = $userId AND code = $code FOR UPDATE`,
+       WHERE id = $id AND user_id = $userId AND code = $code${lock ? ' FOR UPDATE' : ''}`,
       { id, userId, code },
       transaction,
     );

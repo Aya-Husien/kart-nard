@@ -56,6 +56,7 @@ export interface PricedItem {
   requested_start_date: string | null;
   requested_end_date: string | null;
   subtotal: string;
+  security_deposit_total: string;
   status: OrderItemStatus;
 }
 

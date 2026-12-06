@@ -9,7 +9,7 @@ export function validateId(id: number): void {
   }
 }
 
-export function validateCreate(dto: CreateOrderDto, today = bookingToday()): void {
+export function validateCreate(dto: Pick<CreateOrderDto, 'order_type' | 'items' | 'coupon_code'>, today = bookingToday()): void {
   if (!Object.values(OrderType).includes(dto.order_type)) throw new BadRequestException('Invalid order type');
   if (!Array.isArray(dto.items) || dto.items.length < 1) {
     throw new BadRequestException('Provide at least 1 item');

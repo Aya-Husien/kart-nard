@@ -43,6 +43,11 @@ describe('Statistics SQL composition', () => {
     expect(sql).toContain('$asOf::timestamptz');
     expect(sql).toContain('FROM fulfilled_orders');
   });
+  it('excludes refundable deposits from dated and undated revenue', () => {
+    const sql = statisticsSql(['overview', 'revenue']);
+    expect(sql).toContain('(o.total_amount - o.security_deposit_total) AS total_amount');
+    expect(sql).toContain('sum(total_amount - security_deposit_total)');
+  });
   it('inventory does not calculate historical revenue', () => {
     const sql = statisticsSql(['inventory']);
     expect(sql).not.toContain('fulfilled_orders AS');

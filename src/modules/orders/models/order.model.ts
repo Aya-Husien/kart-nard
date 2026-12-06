@@ -53,6 +53,8 @@ export class Order extends Model {
   declare status: OrderStatus;
   @Column({ type: DataType.DECIMAL(12, 2), allowNull: false, defaultValue: 0 })
   declare discount_amount: string;
+  @Column({ type: DataType.DECIMAL(12, 2), allowNull: false, defaultValue: 0 })
+  declare security_deposit_total: string;
   @Column({ type: DataType.DECIMAL(12, 2), allowNull: false })
   declare total_amount: string;
   declare created_at: Date;

@@ -18,7 +18,7 @@ const created = `created_orders AS (
   WHERE o.created_at >= b.from_ts AND o.created_at < b.to_ts AND o.created_at <= b.as_of
 )`;
 const fulfilled = `fulfilled_orders AS (
-  SELECT o.id, o.user_id, o.order_type, o.total_amount, o.discount_amount, o.fulfilled_at
+  SELECT o.id, o.user_id, o.order_type, (o.total_amount - o.security_deposit_total) AS total_amount, o.discount_amount, o.fulfilled_at
   FROM orders o CROSS JOIN bounds b
   WHERE o.status IN ('DELIVERED', 'COMPLETED')
     AND o.fulfilled_at >= b.from_ts AND o.fulfilled_at < b.to_ts AND o.fulfilled_at <= b.as_of
@@ -80,9 +80,9 @@ const compare = `comparison_base AS (
 )`;
 const legacy = `undated AS (
   SELECT count(*) AS undated_fulfilled_orders,
-         coalesce(sum(total_amount),0)::numeric(24,2)::text AS undated_fulfilled_amount,
-         coalesce(sum(total_amount) FILTER (WHERE order_type='PURCHASE'),0)::numeric(24,2)::text AS undated_sales_amount,
-         coalesce(sum(total_amount) FILTER (WHERE order_type='RENTAL'),0)::numeric(24,2)::text AS undated_rental_amount
+         coalesce(sum(total_amount - security_deposit_total),0)::numeric(24,2)::text AS undated_fulfilled_amount,
+         coalesce(sum(total_amount - security_deposit_total) FILTER (WHERE order_type='PURCHASE'),0)::numeric(24,2)::text AS undated_sales_amount,
+         coalesce(sum(total_amount - security_deposit_total) FILTER (WHERE order_type='RENTAL'),0)::numeric(24,2)::text AS undated_rental_amount
   FROM orders WHERE status IN ('DELIVERED','COMPLETED') AND fulfilled_at IS NULL
 )`;
 const revenueSeries = `revenue_buckets AS (

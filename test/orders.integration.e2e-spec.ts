@@ -20,7 +20,7 @@ function date(offset: number): string {
   return new Date(Date.parse(`${anchor}T00:00:00Z`) + offset * DAY).toISOString().slice(0, 10);
 }
 type Item = { game_id: number; quantity: number; requested_start_date?: string; requested_end_date?: string; rental_duration?: number };
-type Order = { id: number; status: string; user_id: number; total_amount: number; items: { id: number; game_id: number; status: string; rental: unknown; requested_start_date?: string; requested_end_date?: string; rental_duration?: number; subtotal: number }[] };
+type Order = { id: number; status: string; user_id: number; total_amount: number; rental_fee: number; security_deposit_total: number; items_subtotal: number; discount_amount: number; items: { id: number; game_id: number; status: string; rental: unknown; requested_start_date?: string; requested_end_date?: string; rental_duration?: number; subtotal: number; rental_fee: number; security_deposit_total: number; total_amount: number }[] };
 type Rental = { id: number; start_date: string | Date; due_date: string | Date; actual_return_date: string | Date | null };
 type Counts = { orders: number; items: number; rentals: number };
 type Reply = { status: number; body: unknown; cookie: string | null };
@@ -271,7 +271,7 @@ describe('Orders | time-based availability', () => {
   it('different games and independent periods in one order; correct total and stored dates', async () => {
     const a = await game(3), b = await game(2);
     const order = await accepted([item(a, 2, 1, 4), item(b, 1, 4, 8)]);
-    expect(order.total_amount).toBe(25); // 2.50 * (2*3 + 1*4)
+    expect(order.total_amount).toBe(31.25); // rental fee 25 + deposit 6.25
     const rows = await select<{ game_id: number; start: string; end: string; rental_duration: number; period_ok: boolean }>(`SELECT game_id, requested_start_date::text AS start, requested_end_date::text AS end, rental_duration,
       requested_period=daterange(requested_start_date,requested_end_date,'[)') AS period_ok FROM order_items WHERE order_id=$id ORDER BY game_id`, { id: order.id });
     expect(rows).toEqual([
@@ -350,9 +350,9 @@ describe('Orders | validation and access', () => {
     if (!row) throw new Error('Missing-ID fixture collision');
     await rejected([item(row.id, 1, 1, 3)], 404);
   });
-  it('allows purchase without a previous rental', async () => {
+  it('purchase without completed rental is forbidden', async () => {
     const g = await game(1);
-    status(await http('POST', '/orders', customer, body([{ game_id: g, quantity: 1 }], 'PURCHASE')), 201);
+    status(await http('POST', '/orders', customer, body([{ game_id: g, quantity: 1 }], 'PURCHASE')), 403);
   });
   it('purchase with rental dates is invalid', async () => {
     status(await http('POST', '/orders', customer, body([item(await game(1), 1, 1, 3)], 'PURCHASE')), 400);
@@ -470,7 +470,8 @@ describe('Orders | lifecycle and physical stock', () => {
     const reply = await http('POST', '/orders', customer, body([{ game_id: b, quantity: 1 }], 'PURCHASE'));
     status(reply, 201);
     const purchase = data<Order>(reply);
-    expect(purchase.total_amount).toBe(25);
+    expect(purchase).toMatchObject({ total_amount: 25, rental_fee: 0, security_deposit_total: 0 });
+    expect(purchase.items[0]).toMatchObject({ rental_fee: 0, security_deposit_total: 0, total_amount: 25 });
     status(await change(purchase, 'DELIVERED'), 200);
     expect(await inventory(b)).toEqual({ stock_quantity: 0, rented_quantity: 0 });
     expect(await rentals(purchase.items[0]!.id)).toHaveLength(0);
@@ -496,6 +497,79 @@ describe('Orders | lifecycle and physical stock', () => {
   });
 });
 
+describe('Orders | rental fee and security deposit', () => {
+  it('quotes multiple games without writing; create and details persist the same price snapshots', async () => {
+    const a = await game(3), b = await game(2);
+    const items = [item(a, 2, 1, 4), item(b, 1, 4, 8)];
+    const payload = body(items);
+    const before = await counts();
+    const quoteReply = await http('POST', '/orders/quote', customer, payload);
+    status(quoteReply, 200);
+    const quote = data<Order>(quoteReply);
+    const expected = { items_subtotal: 25, rental_fee: 25, security_deposit_total: 6.25, discount_amount: 0, total_amount: 31.25 };
+    expect(quote).toMatchObject(expected);
+    expect(quote.items).toMatchObject([
+      { game_id: a, rental_fee: 15, security_deposit_total: 3.75, total_amount: 18.75 },
+      { game_id: b, rental_fee: 10, security_deposit_total: 2.5, total_amount: 12.5 },
+    ]);
+    expect(await counts()).toEqual(before);
+    const reply = await http('POST', '/orders', customer, { ...payload, expected_total_amount: quote.total_amount });
+    status(reply, 201);
+    const order = data<Order>(reply);
+    expect(order).toMatchObject(expected);
+    expect(order.items).toMatchObject(quote.items.map(row => ({ game_id: row.game_id, rental_fee: row.rental_fee, security_deposit_total: row.security_deposit_total, total_amount: row.total_amount })));
+    const [stored] = await select<{ rental_fee: string; security_deposit_total: string; total_amount: string }>('SELECT rental_fee,security_deposit_total,total_amount FROM orders WHERE id=$id', { id: order.id });
+    expect(stored).toEqual({ rental_fee: '25.00', security_deposit_total: '6.25', total_amount: '31.25' });
+    const persisted = await select<{ rental_fee: string; security_deposit_total: string; total_amount: string }>('SELECT rental_fee,security_deposit_total,total_amount FROM order_items WHERE order_id=$id ORDER BY game_id', { id: order.id });
+    expect(persisted).toEqual([{ rental_fee: '15.00', security_deposit_total: '3.75', total_amount: '18.75' }, { rental_fee: '10.00', security_deposit_total: '2.50', total_amount: '12.50' }]);
+    await select('UPDATE games SET rental_price_per_day=99.00 WHERE id IN ($a,$b) RETURNING id', { a, b });
+    const detail = await http('GET', `/orders/${order.id}`, customer);
+    status(detail, 200);
+    expect(data<Order>(detail)).toMatchObject(expected);
+    expect(data<Order>(detail).items).toMatchObject(order.items);
+  });
+  it('rejects unauthenticated and admin quotes; quotes without address do not reserve stock', async () => {
+    const g = await game(1);
+    const payload = { order_type: 'RENTAL', items: [item(g, 1, 1, 3)] };
+    status(await http('POST', '/orders/quote', undefined, payload), 401);
+    status(await http('POST', '/orders/quote', admin, payload), 403);
+    status(await http('POST', '/orders/quote', customer, payload), 200);
+    status(await http('POST', '/orders/quote', other, payload), 200);
+    await accepted(payload.items, other);
+    status(await http('POST', '/orders/quote', customer, payload), 409);
+  });
+  it('rejects an outdated quote without writing an order', async () => {
+    const g = await game(1);
+    const payload = body([item(g, 1, 1, 3)]);
+    const quote = await http('POST', '/orders/quote', customer, payload);
+    status(quote, 200);
+    await select('UPDATE games SET rental_price_per_day=10 WHERE id=$id RETURNING id', { id: g });
+    const before = await counts();
+    status(await http('POST', '/orders', customer, { ...payload, expected_total_amount: data<Order>(quote).total_amount }), 409);
+    expect(await counts()).toEqual(before);
+  });
+  it('statistics count the earned rental fee, not the refundable deposit', async () => {
+    const g = await game(1);
+    const order = await accepted([item(g, 1, 0, 2)]);
+    expect(order.total_amount).toBe(6.25);
+    const revenue = async () => {
+      const reply = await http('GET', '/admin/statistics/overview?period=all', admin);
+      status(reply, 200);
+      return Number(data<{ data: { overview: { rental_amount: string } } }>(reply).data.overview.rental_amount);
+    };
+    const before = await revenue();
+    status(await change(order, 'DELIVERED'), 200);
+    expect(await revenue() - before).toBe(5);
+  });
+  it('rejects client-supplied price fields and invalid security deposits at DB level', async () => {
+    const g = await game(1);
+    status(await http('POST', '/orders/quote', customer, { ...body([item(g, 1, 1, 3)]), security_deposit_total: 0 }), 400);
+    const order = await accepted([item(g, 1, 1, 3)]);
+    await expect(select('UPDATE order_items SET security_deposit_total=-1 WHERE id=$id RETURNING id', { id: order.items[0]!.id })).rejects.toThrow();
+    await expect(select('UPDATE order_items SET security_deposit_total=2 WHERE id=$id RETURNING id', { id: order.items[0]!.id })).rejects.toThrow();
+  });
+});
+
 describe('Orders | coupons and database constraints', () => {
   async function coupon(minimum = 0, expired = false): Promise<string> {
     const code = `${run}-${++serial}`;
@@ -513,10 +587,33 @@ describe('Orders | coupons and database constraints', () => {
   function withCoupon(items: Item[], code: string, cookie = customer) {
     return http('POST', '/orders', cookie, { ...body(items), coupon_code: code });
   }
+  it('quote does not redeem coupon; coupon discounts rental fee only and stale quote rolls back redemption', async () => {
+    const g = await game(2); const code = await coupon();
+    const payload = { ...body([item(g, 1, 1, 5)]), coupon_code: code };
+    const quote = await http('POST', '/orders/quote', customer, payload);
+    status(quote, 200);
+    expect(data<Order>(quote)).toMatchObject({ rental_fee: 10, security_deposit_total: 2.5, discount_amount: 2, total_amount: 10.5 });
+    expect(await used(code)).toBe(false);
+    const before = await counts();
+    status(await http('POST', '/orders', customer, { ...payload, expected_total_amount: 10 }), 409);
+    expect(await used(code)).toBe(false);
+    expect(await counts()).toEqual(before);
+    const result = await http('POST', '/orders', customer, { ...payload, expected_total_amount: 10.5 });
+    status(result, 201);
+    expect(data<Order>(result)).toMatchObject({ rental_fee: 10, security_deposit_total: 2.5, discount_amount: 2, total_amount: 10.5 });
+    expect(await used(code)).toBe(true);
+  });
+  it('deposit does not satisfy minimum coupon spend', async () => {
+    const g = await game(1); const code = await coupon(6);
+    const payload = { ...body([item(g, 1, 1, 3)]), coupon_code: code };
+    status(await http('POST', '/orders/quote', customer, payload), 400);
+    status(await http('POST', '/orders', customer, payload), 400);
+    expect(await used(code)).toBe(false);
+  });
   it('valid coupon discounts order once; cannot be reused or used by another customer', async () => {
     const g = await game(4); const code = await coupon();
     const reply = await withCoupon([item(g, 1, 1, 5)], code);
-    status(reply, 201); expect(data<Order>(reply).total_amount).toBe(8);
+    status(reply, 201); expect(data<Order>(reply).total_amount).toBe(10.5);
     expect(await used(code)).toBe(true);
     const before = await counts();
     status(await withCoupon([item(g, 1, 1, 5)], code), 409);

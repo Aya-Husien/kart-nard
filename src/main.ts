@@ -4,10 +4,25 @@ import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { configureSwagger } from './config/swagger.config.js';
 import { configureSession } from './config/session.config.js';
+import helmet from 'helmet';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // API-only: no CSP (Swagger UI uses inline scripts). Uploaded images are loaded
+  // by the frontend from another origin, so resources must stay cross-origin.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts: false,
+      frameguard: false,
+    }),
+  );
+
+  // Let BullMQ workers and DB connections close cleanly on SIGTERM (deploys).
+  app.enableShutdownHooks();
 
   app.setGlobalPrefix('api/v1');
 
