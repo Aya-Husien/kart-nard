@@ -66,6 +66,18 @@ export class AdminSubscriptionsController {
     return this.queries.listForAdmin(query);
   }
 
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Get one subscription with its four weekly game selections',
+    description:
+      'Returns the same fields as the list plus weeks: for each of the 4 weeks the order id/status, scheduled delivery and the selected games. Weeks that were not selected yet come back with empty games.',
+  })
+  @ApiOkResponse({ type: ApiResponseDto })
+  @ApiNotFoundResponse({ type: ApiResponseDto })
+  getOne(@Param('id', ParseIntPipe) subscriptionId: number) {
+    return this.queries.getForAdmin(subscriptionId);
+  }
+
   @Patch(':id/approve')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

@@ -18,4 +18,10 @@ export class GamePageDto {
 
   @ApiProperty()
   has_more!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    description: 'Number of games matching the filters across all pages (ignores cursor)',
+  })
+  total!: number;
 }

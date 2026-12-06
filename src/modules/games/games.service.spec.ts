@@ -30,13 +30,14 @@ const games = (fromId: number, count: number) =>
   Array.from({ length: count }, (_, i) => game(fromId - i));
 
 describe('GamesService.findAll', () => {
-  let gameModel: { findAll: any; sequelize: { escape: (v: string) => string } };
+  let gameModel: { findAll: any; count: any; sequelize: { escape: (v: string) => string } };
   let media: { findByOwners: any };
   let service: GamesService;
 
   beforeEach(() => {
     gameModel = {
       findAll: vi.fn(),
+      count: vi.fn().mockResolvedValue(0),
       sequelize: { escape: (v) => `'${v.replace(/'/g, "''")}'` },
     };
     media = { findByOwners: vi.fn().mockResolvedValue(new Map()) };
@@ -73,6 +74,7 @@ describe('GamesService.findAll', () => {
       items: [],
       next_cursor: null,
       has_more: false,
+      total: 0,
     });
     expect(media.findByOwners).not.toHaveBeenCalled();
   });
@@ -102,6 +104,22 @@ describe('GamesService.findAll', () => {
       cursor: encodeCursor({ id: 15 }, filtersHash(filters)),
     });
     expect(whereOf()).toContainEqual({ id: { [Op.lt]: 15 } });
+  });
+
+  it('returns the total of all matching games and ignores the cursor when counting', async () => {
+    gameModel.findAll.mockResolvedValue(games(5, 5));
+    gameModel.count.mockResolvedValue(42);
+    const filters = { category_id: 2 };
+
+    const page = await service.findAll({
+      ...filters,
+      cursor: encodeCursor({ id: 15 }, filtersHash(filters)),
+    });
+
+    expect(page.total).toBe(42);
+    const countWhere = gameModel.count.mock.calls[0][0].where[Op.and] as any[];
+    expect(countWhere).toContainEqual({ category_id: 2 });
+    expect(countWhere).not.toContainEqual({ id: { [Op.lt]: 15 } });
   });
 
   it('rejects a cursor made with different filters', async () => {

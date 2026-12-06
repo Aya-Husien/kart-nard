@@ -121,6 +121,9 @@ export class OrdersRepository {
         'total_amount',
         'discount_amount',
         'security_deposit_total',
+        'subscription_id',
+        'week_number',
+        'scheduled_delivery_at',
         'created_at',
       ],
       where: {

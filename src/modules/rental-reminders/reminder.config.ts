@@ -13,7 +13,7 @@ export type ReminderKind = 'DELIVERING' | 'PICKUP' | 'RETURN';
 export function remindersEnabled(): boolean {
   const isolated = isolatedOtpTestDatabase();
   if (isolated) return process.env.RENTAL_REMINDER_E2E === 'YES' && Boolean(process.env.RENTAL_REMINDER_E2E_SMTP_PORT);
-  return process.env.NODE_ENV !== 'test' && process.env.ENABLE_QUEUES === 'true';
+  return process.env.NODE_ENV !== 'test';
 }
 
 export function reminderQueueOptions() {

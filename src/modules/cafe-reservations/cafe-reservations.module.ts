@@ -20,7 +20,6 @@ import { CafeReservationProcessor } from './processors/cafe-reservation.processo
 import { CafeReservationRecoveryService } from './cafe-reservation-recovery.service.js';
 import { AdminCafeReservationCancellationController, CafeReservationCancellationController } from './cafe-reservation-cancellation.controller.js';
 
-const queuesEnabled = process.env.ENABLE_QUEUES === 'true';
 @Module({
   imports: [
     SequelizeModule.forFeature([
@@ -42,12 +41,8 @@ const queuesEnabled = process.env.ENABLE_QUEUES === 'true';
     CafeReservationsService,
     CafeReservationsRepository,
     AdminCafeBookingSlotsGuard,
-    ...(queuesEnabled
-    ? [
-        CafeReservationProcessor,
-        CafeReservationRecoveryService,
-      ]
-    : [])
+    CafeReservationProcessor,
+    CafeReservationRecoveryService,
 
   ],
 })
