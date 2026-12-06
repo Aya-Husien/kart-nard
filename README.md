@@ -1,132 +1,94 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Kart Nard — Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Board-game rental, eligible purchase, cafe booking and subscription platform. This repository documents the NestJS backend, its data model, architecture, access control, performance choices and testing strategy.
+## Project(repo) evaluation : https://github.com/Aya-Husien/kart-nard
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Production link : https://kartnard.aishat.duckdns.org/
 
-## Description
+**Stack:** NestJS · TypeScript · Sequelize · PostgreSQL · Redis · BullMQ · Nest Schedule · Vitest · Gemini API.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Documentation
 
-## Project setup
+| Topic | Reference |
+|---|---|
+| Project overview | [PROJECT-OVERVIEW.md](PROJECT-OVERVIEW.md) |
+| System design | [Architecture SVG](system-design/architecture.svg) · [Design notes](system-design/README.md) · [Cache](system-design/cache-flow.svg) · [Cron jobs](system-design/scheduled-jobs.svg) |
+| API reference | [swagger.json](swagger/swagger.json) · [API catalog](swagger/API-CATALOG.md) · [Export instructions](swagger/README.md) |
+| Database | [Full ERD SVG](database-design/erd.svg) · [Relationship overview](database-design/erd-overview.svg) · [Data dictionary](database-design/README.md) |
+| Authorization | [Role design](role-permission-design/role-permission-design.md) · [Diagram](role-permission-design/authorization.svg) |
+| Performance | [PERFORMANCE-OPTIMIZATION.md](PERFORMANCE-OPTIMIZATION.md) |
+| Testing | [Test inventory](test/README.md) · [Test flow](ci-cd/testing-flow.svg) |
+| CI/CD | [Pipeline design](ci-cd/README.md) · [Pipeline SVG](ci-cd/pipeline.svg) |
+| AI tools | [AI-TOOLS.md](AI-TOOLS.md) |
 
-```bash
-$ npm install
-```
+## Architecture at a glance
 
-## Compile and run the project
+![System architecture](system-design/architecture.svg)
 
-```bash
-# development
-$ npm run start
+The API is a modular monolith. PostgreSQL stores authoritative business data and sessions; Redis handles the category/cafe list cache, BullMQ queues and assistant drafts. Scheduled work recovers pending deliveries, completes reservations, issues loyalty coupons and expires subscriptions. Financial calculations and booking checks remain on the backend.
 
-# watch mode
-$ npm run start:dev
+## Run locally
 
-# production mode
-$ npm run start:prod
-```
+The original source is placed under `project/` for the evaluation repository. Run commands **inside that source directory** (or the original repository root if using it directly). The documentation ZIP intentionally does not include source files.
+
+**Prerequisites:** Node.js 22, npm, local PostgreSQL, local Redis, development SMTP configuration. Create a local database and a dedicated local user; the E2E runner also needs permission to create a database. Keep secrets outside Git.
+
+1. Install locked dependencies:
+
+   ```bash
+   cd project
+   npm ci
+   ```
+
+2. Create a local `.env`. The latest archive does not include `.env.example`; use the project environment configuration. Required settings include:
+
+   | Variable | Purpose |
+   |---|---|
+   | `NODE_ENV`, `PORT` | development, default port 3000 |
+   | `DATABASE_URL` | Local PostgreSQL URL with database name |
+   | `SESSION_SECRET` | Private session secret |
+   | `OTP_SECRET` | Private OTP secret, at least 32 characters |
+   | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Local Redis connection; defaults localhost:6379, password optional |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Development mail configuration (use a test mailbox) |
+   | `FRONTEND_ORIGIN` | Allowed web origin, default http://localhost:5173 |
+   | `UPLOADS_DIR`, `MEDIA_BASE_URL` | Local media storage and public URL, optional |
+   | `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional website assistant configuration |
+   | `LIST_CACHE_DISABLED` | Optional cache kill switch |
+
+3. Migrate, seed development data, start:
+
+   ```bash
+   npm run migration:run
+   npm run seed
+   npm run start:dev
+   ```
+
+   API: `http://localhost:3000/api/v1` · Health: `/api/v1/health` · Swagger UI: `http://localhost:3000/api/docs`.
+
+   Swagger is disabled in production. Requests that change state need `X-CSRF-Protection: 1`; protected endpoints use the `kart_nard.sid` session cookie.
 
 ## Run tests
 
-```bash
-# unit tests
-$ npm run test
+Run from the original project root with original `src/`, `test/`, `scripts/`, migrations and Vitest configs intact.
 
-# e2e tests
-$ npm run test:e2e
+| Command | Scope |
+|---|---|
+| `npm run lint:check` | Oxlint type-aware checks |
+| `npm run build` | NestJS compilation |
+| `npm run test` | Vitest unit and service tests |
+| `npm run test:cov` | Unit/service coverage (V8) |
+| `npm run test:e2e` | Full isolated real database/HTTP integration runner |
+| `npm run test:orders` | Orders-only integration |
+| `npm run test:e2e -- --coupons-only` | Coupon SQL and real HTTP/cron lifecycle |
+| `npm run test:e2e -- --app-only` | Ordinary application E2E suites including OTP/reminders |
+| `npm run test:e2e -- --without-orders` | Other E2E suites without orders |
 
-# test coverage
-$ npm run test:cov
-```
+For full E2E, start **local** PostgreSQL and Redis and set a local `DATABASE_URL` in development `.env`. OTP/reminder tests use local SMTP sinks and isolated queue namespaces. Do not run against production. The runner creates a unique `kart_nard_orders_<12 hex>_test` database, applies real migrations, seeds independent accounts, runs the test API and retains the test database for inspection. Keep `test/` within the runnable project as well as the evaluation test folder. The runner sets its own safety flags and test credentials; do not bypass its checks.
 
-## Deployment
+## Scope and provenance
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- Source: `last_version.zip` (December 6, 2026), SHA-256 `dffd472c1b451c0d1cc45320f24f62294d2bf99160230b733ec7b3f76abf242a`.
+- 29 application tables, 88 HTTP controller operations; all controller methods accounted for in the static OpenAPI inventory. The JSON is **source-derived**, not a runtime export. See [Swagger instructions](swagger/README.md) for final runtime verification.
+- Ordinary customer order cancellation and Telegram integration are not present. Existing cafe/subscription cancellation and website Gemini draft cancellation are separate operations.
+- Latest archive excludes `.github/`; workflow documentation is based on the earlier supplied version. Current workflow files and actual latest test/CI results should be attached separately. No current build, migrations, tests, production check or benchmark was run for this documentation review.
+- Source and tests were intentionally not copied or modified. Place the original project under `project/`, with original tests also in `test/` for evaluation. Exclude real `.env`, secrets, generated build outputs and `node_modules`.
