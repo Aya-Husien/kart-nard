@@ -24,12 +24,12 @@ describe('OrderInventoryService.validateAvailability (purchase)', () => {
 
   it('lets anyone buy a game they never rented', async () => {
     // The mock repository has no rental-history lookup, so any such call would throw here.
-    const games = await service.validateAvailability(purchase(), tx);
+    const games = await service.validateAvailability(1, purchase(), tx);
     expect(games.get(5)).toBe(game);
     expect(repository.getPeakReservations).toHaveBeenCalledTimes(1);
   });
 
   it('still refuses a purchase when stock is short', async () => {
-    await expect(service.validateAvailability(purchase(3), tx)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.validateAvailability(1, purchase(3), tx)).rejects.toBeInstanceOf(ConflictException);
   });
 });
