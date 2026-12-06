@@ -1,7 +1,6 @@
 # Kart Nard — Backend
 
 Board-game rental, eligible purchase, cafe booking and subscription platform. This repository documents the NestJS backend, its data model, architecture, access control, performance choices and testing strategy.
-## Project(repo) evaluation : https://github.com/Humamdaa/project-evaluation
 
 ## Production link : https://kartnard.aishat.duckdns.org/
 
