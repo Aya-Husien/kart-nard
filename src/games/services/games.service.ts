@@ -44,16 +44,18 @@ export class GamesService {
 
     const byDuration = filters.max_duration !== undefined;
     const hash = filtersHash(filters);
-    const and: WhereOptions<Game>[] = this.filterConditions(filters);
+    const filterAnd: WhereOptions<Game>[] = this.filterConditions(filters);
+    const and: WhereOptions<Game>[] = [...filterAnd];
     if (cursor) and.push(this.afterCursor(decodeCursor(cursor, hash, byDuration)));
 
-    const rows = await this.gameModel.findAll({
+    // total counts every game matching the filters, whatever page the cursor points at.
+    const [rows, total] = await Promise.all([this.gameModel.findAll({
       where: { [Op.and]: and },
       order: byDuration
         ? [['play_duration_minutes', 'DESC'], ['id', 'DESC']]
         : [['id', 'DESC']],
       limit: GAMES_PAGE_SIZE + 1, // the extra row only tells us whether a next page exists
-    });
+    }), this.gameModel.count({ where: { [Op.and]: filterAnd } })]);
 
     const has_more = rows.length > GAMES_PAGE_SIZE;
     const games = has_more ? rows.slice(0, GAMES_PAGE_SIZE) : rows;
@@ -68,6 +70,7 @@ export class GamesService {
         ? encodeCursor(byDuration ? { id: last.id, duration: last.play_duration_minutes } : { id: last.id }, hash)
         : null,
       has_more,
+      total,
     };
   }
 
