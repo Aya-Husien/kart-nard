@@ -9,6 +9,8 @@ import { Sequelize } from 'sequelize-typescript';
 import { OrderItemStatus } from '../../order-items/enums/order-item-status.enum.js';
 import { OrderType } from '../enums/order-type.enum.js';
 import { SubscriptionStatus } from '../../subscriptions/enums/subscription-status.enum.js';
+import { SubscriptionCompletionService } from '../../subscriptions/services/subscription-completion.service.js';
+import type { Subscription } from '../../subscriptions/models/subscription.model.js';
 import { SubscriptionsRepository } from '../../subscriptions/repositries/subscriptions.repository.js';
 import { deriveOrderStatus, pendingStatuses } from '../order-policy.js';
 import { OrdersRepository } from '../repositories/orders.repository.js';
@@ -23,6 +25,7 @@ export class OrderStatusService {
     private readonly repository: OrdersRepository,
     private readonly inventory: OrderInventoryService,
     private readonly subscriptions: SubscriptionsRepository,
+    private readonly subscriptionCompletion: SubscriptionCompletionService,
     private readonly reminders: ReminderService,
   ) { }
 
@@ -45,6 +48,7 @@ export class OrderStatusService {
           transaction,
         );
 
+        let lockedSubscription: Subscription | null = null;
         if (subscriptionId !== null) {
           const subscription = await this.subscriptions.lockById(
             subscriptionId,
@@ -60,6 +64,7 @@ export class OrderStatusService {
               'Orders can only progress while their subscription is ACTIVE',
             );
           }
+          lockedSubscription = subscription;
         }
 
         const order = await this.repository.lockOrder(orderId, transaction);
@@ -145,6 +150,15 @@ export class OrderStatusService {
           await this.repository.updateOrder(
             order,
             orderStatus,
+            transaction,
+          );
+        }
+
+        // The subscription row is already locked above, as the completion service requires.
+        // It only completes when all four weekly orders have every item COMPLETED.
+        if (lockedSubscription && status === OrderItemStatus.COMPLETED) {
+          await this.subscriptionCompletion.completeIfAllWeeklyItemsCompleted(
+            lockedSubscription,
             transaction,
           );
         }
