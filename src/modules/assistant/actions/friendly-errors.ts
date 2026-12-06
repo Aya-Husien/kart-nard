@@ -15,6 +15,8 @@ const name = (names: Names, id: string | undefined): string => {
 };
 
 const RULES: Rule[] = [
+  [/Order price changed/i, () => 'تغيّر السعر من وقت المعاينة. خلينا نجهّز الطلب من جديد ونتأكد من المبلغ.'],
+  [/Complete a rental of game/i, () => 'لازم تكمل إيجار هاللعبة قبل ما تقدر تشتريها. بتحب تستأجرها؟'],
   [/Insufficient stock for game (\d+)/i, (m, n) =>
     `للأسف ما في كمية كافية من ${name(n, m[1])} بالفترة يلي اخترتها 😅 فيك تقلّل الكمية أو تغيّر التواريخ، وقلي شو بتفضّل وبشوفلك.`],
   [/Game (\d+) is inactive|not physically available/i, (m, n) =>
