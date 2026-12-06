@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { CafesService } from './cafes.service.js';
 
@@ -130,5 +130,71 @@ describe('CafesService', () => {
       expect(gameModel.findAll).not.toHaveBeenCalled();
       expect(mediaService.findByOwners).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('CafesService list cache', () => {
+  const tx = { LOCK: { UPDATE: 'UPDATE' } };
+  let db: any, cafeModel: any, mediaModel: any, mediaService: any, service: CafesService;
+
+  beforeEach(() => {
+    vi.stubEnv('NODE_ENV', 'production'); // caching is off under NODE_ENV=test
+    db = { transaction: vi.fn(async (cb: any) => cb(tx)), query: vi.fn() };
+    cafeModel = { findAll: vi.fn().mockResolvedValue([cafe()]), findByPk: vi.fn() };
+    mediaModel = { findOne: vi.fn() };
+    mediaService = {
+      findByOwners: vi.fn().mockResolvedValue(new Map()),
+      attachMany: vi.fn(),
+      removeInTransaction: vi.fn(),
+    };
+    service = new CafesService(db, cafeModel, { findAll: vi.fn() } as any, mediaModel, mediaService);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const listCalls = async (write: () => Promise<unknown>) => {
+    await service.findAll();
+    await service.findAll();
+    expect(cafeModel.findAll).toHaveBeenCalledTimes(1); // second read came from cache
+    await write();
+    await service.findAll();
+    return cafeModel.findAll.mock.calls.length;
+  };
+
+  it('update clears the list cache', async () => {
+    const row = { ...cafe(), update: vi.fn() };
+    cafeModel.findByPk.mockResolvedValue(row);
+    expect(await listCalls(() => service.update(1, { name: 'New' } as any))).toBe(2);
+  });
+
+  it('deactivate clears the list cache', async () => {
+    const row = { ...cafe(), update: vi.fn() };
+    cafeModel.findByPk.mockResolvedValue(row);
+    expect(await listCalls(() => service.deactivate(1))).toBe(2);
+  });
+
+  it('addMedia clears the list cache, even when attaching fails', async () => {
+    cafeModel.findByPk.mockResolvedValue(cafe());
+    mediaService.attachMany.mockRejectedValue(new Error('disk'));
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+    const write = () => service.addMedia(1, [{ buffer: png } as any], {} as any).catch(() => undefined);
+    expect(await listCalls(write)).toBe(2);
+  });
+
+  it('removeMedia clears the list cache', async () => {
+    cafeModel.findByPk.mockResolvedValue(cafe());
+    mediaModel.findOne.mockResolvedValue({ is_primary: false, update: vi.fn() });
+    expect(await listCalls(() => service.removeMedia(1, 5))).toBe(2);
+  });
+
+  it('invalidateListCache (used after a cafe application is approved) clears the list cache', async () => {
+    expect(await listCalls(async () => service.invalidateListCache())).toBe(2);
+  });
+
+  it('a failed update keeps the cache', async () => {
+    cafeModel.findByPk.mockResolvedValue(null);
+    await service.findAll();
+    await expect(service.update(1, { name: 'x' } as any)).rejects.toBeInstanceOf(NotFoundException);
+    await service.findAll();
+    expect(cafeModel.findAll).toHaveBeenCalledTimes(1);
   });
 });

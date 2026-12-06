@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/sequelize';
@@ -58,5 +58,49 @@ describe('CategoriesService', () => {
   it('remove throws 404 when nothing was deleted', async () => {
     model.destroy.mockResolvedValue(0);
     await expect(service.remove(9)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('CategoriesService list cache', () => {
+  const model = { findAll: vi.fn(), findByPk: vi.fn(), create: vi.fn(), destroy: vi.fn() };
+  let service: CategoriesService;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubEnv('NODE_ENV', 'production'); // caching is off under NODE_ENV=test
+    service = new CategoriesService(model as any);
+    model.findAll.mockResolvedValue([]);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('serves the second findAll from cache', async () => {
+    await service.findAll();
+    await service.findAll();
+    expect(model.findAll).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['create', (s: CategoriesService) => s.create({ name: 'A' } as any)],
+    ['update', (s: CategoriesService) => s.update(1, { name: 'B' } as any)],
+    ['remove', (s: CategoriesService) => s.remove(1)],
+  ])('%s clears the cache', async (_name, write) => {
+    model.create.mockResolvedValue({ id: 1 });
+    model.findByPk.mockResolvedValue({ update: vi.fn().mockResolvedValue({ id: 1 }) });
+    model.destroy.mockResolvedValue(1);
+
+    await service.findAll();
+    await service.findAll();
+    expect(model.findAll).toHaveBeenCalledTimes(1);
+    await write(service);
+    await service.findAll();
+    expect(model.findAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed write keeps the cache', async () => {
+    model.destroy.mockResolvedValue(0);
+    await service.findAll();
+    await expect(service.remove(9)).rejects.toBeInstanceOf(NotFoundException);
+    await service.findAll();
+    expect(model.findAll).toHaveBeenCalledTimes(1);
   });
 });

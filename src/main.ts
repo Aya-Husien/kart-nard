@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { configureSwagger } from './config/swagger.config.js';
 import { configureSession } from './config/session.config.js';
 import helmet from 'helmet';
+import compression from 'compression';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js';
 
 async function bootstrap() {
@@ -20,6 +21,8 @@ async function bootstrap() {
       frameguard: false,
     }),
   );
+
+  app.use(compression());
 
   // Let BullMQ workers and DB connections close cleanly on SIGTERM (deploys).
   app.enableShutdownHooks();
