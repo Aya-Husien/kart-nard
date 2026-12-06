@@ -8,6 +8,7 @@ import type { CreateCafeApplicationDto } from './dto/create-cafe-application.dto
 import { CafeApplicationStatus } from './enums/cafe-application-status.enum.js';
 import type { LockedApplication } from './types/cafe-application.types.js';
 import { MediaService, type UploadedFileLike } from '../media/media.service.js';
+import { CafesService } from '../cafe/cafes.service.js';
 import { MediaResponseDto } from '../media/dto/media-response.dto.js';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -25,6 +26,7 @@ export class CafeApplicationsService {
     @InjectConnection() private readonly db: Sequelize,
     private readonly repository: CafeApplicationsRepository,
     private readonly media: MediaService,
+    private readonly cafes: CafesService,
   ) {}
 
   async submit(userId: number, dto: CreateCafeApplicationDto, image?: UploadedFileLike) {
@@ -120,6 +122,8 @@ export class CafeApplicationsService {
         throw error;
       }
       await this.media.moveOwner('CAFE_APPLICATION', id, 'CAFE', cafeId, transaction);
+      // A new cafe appears in the public list only once the transaction commits.
+      transaction.afterCommit(() => this.cafes.invalidateListCache());
       await this.repository.markApproved(id, adminId, cafeId, transaction);
       const approved = await this.repository.findAdmin(id, transaction);
       const mediaByCafe = await this.media.findByOwners('CAFE', [cafeId], { transaction });

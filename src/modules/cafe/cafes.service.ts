@@ -13,6 +13,7 @@ import  { CafeDetailDto } from './dto/cafe-detail.dto.js';
 import { CafeResponseDto } from './dto/cafe-response.dto.js';
 import { UpdateCafeDto } from './dto/update-cafe.dto.js';
 import { AddCafeMediaDto } from './dto/add-cafe-media.dto.js';
+import { CACHE_KEYS, RedisCacheService } from '../infrastructure/cache/redis-cache.service.js';
 
 @Injectable()
 export class CafesService {
@@ -22,10 +23,21 @@ export class CafesService {
     @InjectModel(Game) private readonly gameModel: typeof Game,
     @InjectModel(Media) private readonly mediaModel: typeof Media,
     private readonly mediaService: MediaService,
+    private readonly cache: RedisCacheService,
   ) {}
 
   /** All cafes (ACTIVE + INACTIVE) with primary image. 2 queries total, no pagination. */
-  async findAll(): Promise<CafeListItemDto[]> {
+  findAll(): Promise<CafeListItemDto[]> {
+    // Cached 10 min in Redis. Details are NOT cached: they depend on time and delivery state.
+    return this.cache.getOrLoad(CACHE_KEYS.CAFES_LIST, () => this.loadList());
+  }
+
+  /** Call after anything that changes a cafe row or its images (also from other modules, after commit). */
+  invalidateListCache(): Promise<void> {
+    return this.cache.invalidate(CACHE_KEYS.CAFES_LIST);
+  }
+
+  private async loadList(): Promise<CafeListItemDto[]> {
     const cafes = await this.cafeModel.findAll({ order: [['id', 'DESC']] });
     if (cafes.length === 0) return [];
 
@@ -139,7 +151,7 @@ export class CafesService {
       throw new BadRequestException('At least one cafe field must be provided');
     }
 
-    return this.db.transaction(async (transaction) => {
+    const result = await this.db.transaction(async (transaction) => {
       const cafe = await this.cafeModel.findByPk(id, {
         transaction,
         lock: transaction.LOCK.UPDATE,
@@ -162,10 +174,12 @@ export class CafesService {
         media: (media.get(id) ?? []).map(MediaResponseDto.from),
       };
     });
+    await this.cache.invalidate(CACHE_KEYS.CAFES_LIST); // committed
+    return result;
   }
 
   async deactivate(id: number) {
-    return this.db.transaction(async (transaction) => {
+    const result = await this.db.transaction(async (transaction) => {
       const cafe = await this.cafeModel.findByPk(id, {
         transaction,
         lock: transaction.LOCK.UPDATE,
@@ -176,6 +190,8 @@ export class CafesService {
       }
       return { ...CafeResponseDto.from(cafe), status: 'INACTIVE' as const };
     });
+    await this.cache.invalidate(CACHE_KEYS.CAFES_LIST); // committed
+    return result;
   }
 
   async addMedia(id: number, files: UploadedFileLike[], dto: AddCafeMediaDto) {
@@ -187,12 +203,18 @@ export class CafesService {
       }
     }
     await this.findCafe(id);
-    const result = await this.mediaService.attachMany({
-      ownerType: 'CAFE',
-      ownerId: id,
-      files,
-      primaryIndex: dto.primary_index,
-    });
+    let result: Awaited<ReturnType<MediaService['attachMany']>>;
+    try {
+      result = await this.mediaService.attachMany({
+        ownerType: 'CAFE',
+        ownerId: id,
+        files,
+        primaryIndex: dto.primary_index,
+      });
+    } finally {
+      // Some files may be saved even when the call fails part-way.
+      await this.cache.invalidate(CACHE_KEYS.CAFES_LIST);
+    }
     const allMedia = await this.mediaService.findByOwners('CAFE', [id]);
     return {
       saved: (allMedia.get(id) ?? []).map(MediaResponseDto.from),
@@ -228,6 +250,7 @@ export class CafesService {
       }
       await this.mediaService.removeInTransaction('CAFE', cafeId, mediaId, transaction);
     });
+    await this.cache.invalidate(CACHE_KEYS.CAFES_LIST); // committed
     return { id: mediaId, deleted: true };
   }
 

@@ -16,14 +16,16 @@ const uniqueError = (constraint: string) =>
 const applicationView = (over: Record<string, unknown> = {}) => ({ id: 7, status: 'PENDING', ...dto, ...over });
 
 describe('CafeApplicationsService', () => {
-  const tx = { id: 'tx' };
+  const tx = { id: 'tx', afterCommit: vi.fn() };
   let calls: string[];
   let repo: Record<string, any>;
   let db: { transaction: any };
   let media: Record<string, any>;
+  let cafes: { invalidateListCache: any };
   let service: CafeApplicationsService;
 
   beforeEach(() => {
+    tx.afterCommit.mockClear();
     calls = [];
     repo = {
       userOwnsCafe: vi.fn().mockResolvedValue(false),
@@ -43,7 +45,8 @@ describe('CafeApplicationsService', () => {
       findByOwners: vi.fn().mockResolvedValue(new Map()),
       moveOwner: vi.fn(),
     };
-    service = new CafeApplicationsService(db as any, repo as any, media as any);
+    cafes = { invalidateListCache: vi.fn() };
+    service = new CafeApplicationsService(db as any, repo as any, media as any, cafes as any);
   });
 
   describe('submit', () => {
@@ -94,6 +97,15 @@ describe('CafeApplicationsService', () => {
       expect(repo.createCafeFromApplication).toHaveBeenCalledWith(7, tx);
       expect(repo.markApproved).toHaveBeenCalledWith(7, 1, 55, tx);
       expect(result).toMatchObject({ message: 'Cafe application approved', id: 7 });
+    });
+
+    it('clears the public cafes list only after the transaction commits', async () => {
+      await service.approve(7, 1);
+
+      expect(cafes.invalidateListCache).not.toHaveBeenCalled();
+      expect(tx.afterCommit).toHaveBeenCalledTimes(1);
+      tx.afterCommit.mock.calls[0][0]();
+      expect(cafes.invalidateListCache).toHaveBeenCalledTimes(1);
     });
 
     it('404s for an unknown application', async () => {
