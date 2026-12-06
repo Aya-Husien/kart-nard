@@ -17,6 +17,7 @@ import { OrderInventoryService } from './services/order-inventory.service.js';
 import { OrderPricingService } from './services/order-pricing.service.js';
 import { OrderQueryService } from './services/order-query.service.js';
 import { OrderStatusService } from './services/order-status.service.js';
+import { OrderCancelService } from './services/order-cancel.service.js';
 import { AdminReturnInspectionsController } from './return-inspections/admin-return-inspections.controller.js';
 import { ReturnInspectionService } from './return-inspections/return-inspection.service.js';
 import { RentalRemindersModule } from '../rental-reminders/rental-reminders.module.js';
@@ -41,6 +42,7 @@ import { RentalRemindersModule } from '../rental-reminders/rental-reminders.modu
     OrderPricingService,
     OrderQueryService,
     OrderStatusService,
+    OrderCancelService,
     CustomerOrdersGuard,
     AdminOrdersGuard,
     ReturnInspectionService,

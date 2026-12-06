@@ -139,7 +139,7 @@ const orderStatuses = `order_statuses AS (
   SELECT status::text AS status,count(*) AS count FROM created_orders GROUP BY status
 ), all_statuses AS (
   SELECT s.status,coalesce(o.count,0) AS count FROM (VALUES
-    ('PENDING'),('CONFIRMED'),('PROCESSING'),('DELIVERING'),('DELIVERED'),('COMPLETED')
+    ('PENDING'),('CONFIRMED'),('PROCESSING'),('DELIVERING'),('DELIVERED'),('COMPLETED'),('CANCELLED')
   ) s(status) LEFT JOIN order_statuses o USING(status)
 )`;
 const inventory = `stock AS (

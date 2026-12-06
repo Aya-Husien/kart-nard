@@ -15,6 +15,7 @@ import { OrderInventoryService } from './services/order-inventory.service.js';
 import { OrderPricingService } from './services/order-pricing.service.js';
 import { OrderQueryService } from './services/order-query.service.js';
 import { OrderStatusService } from './services/order-status.service.js';
+import { type CancelActor, OrderCancelService } from './services/order-cancel.service.js';
 import { validateCreate } from './validators/order.validator.js';
 
 @Injectable()
@@ -27,6 +28,7 @@ export class OrdersService {
     private readonly coupons: OrderCouponService,
     private readonly queries: OrderQueryService,
     private readonly statuses: OrderStatusService,
+    private readonly cancellation: OrderCancelService,
   ) { }
 
   async create(userId: number, dto: CreateOrderDto) {
@@ -106,6 +108,10 @@ export class OrdersService {
 
   findOne(id: number, userId?: number) {
     return this.queries.findOne(id, userId);
+  }
+
+  cancel(orderId: number, actor: CancelActor) {
+    return this.cancellation.cancel(orderId, actor);
   }
 
   updateItemStatus(orderId: number, itemId: number, status: OrderItemStatus) {

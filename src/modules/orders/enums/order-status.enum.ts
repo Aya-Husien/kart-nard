@@ -5,4 +5,6 @@ export enum OrderStatus {
   DELIVERING = 'DELIVERING',
   DELIVERED = 'DELIVERED',
   COMPLETED = 'COMPLETED',
+  /** Cancelled before dispatch (by the customer while PENDING, or by an admin). Final. */
+  CANCELLED = 'CANCELLED',
 }

@@ -232,4 +232,79 @@ describe('GamesService.findAll', () => {
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('with sort', () => {
+    it('sorts by rental price ASC, id ASC and carries the price in next_cursor', async () => {
+      const rows = Array.from({ length: GAMES_PAGE_SIZE + 1 }, (_, i) => ({
+        ...game(i + 1),
+        rental_price_per_day: `${1000 + i * 100}.00`,
+      }));
+      gameModel.findAll.mockResolvedValue(rows);
+
+      const page = await service.findAll({ sort: 'rent-asc' });
+
+      expect(gameModel.findAll.mock.calls[0][0].order).toEqual([
+        ['rental_price_per_day', 'ASC'],
+        ['id', 'ASC'],
+      ]);
+      const last = rows[GAMES_PAGE_SIZE - 1];
+      expect(page.next_cursor).toBe(
+        encodeCursor({ id: last.id, value: last.rental_price_per_day }, filtersHash({ sort: 'rent-asc' })),
+      );
+    });
+
+    it('continues after (price, id) in the sort direction', async () => {
+      gameModel.findAll.mockResolvedValue([]);
+      const hash = filtersHash({ sort: 'buy-desc' });
+      await service.findAll({ sort: 'buy-desc', cursor: encodeCursor({ id: 9, value: '50000.00' }, hash) });
+
+      expect(whereOf()).toContainEqual({
+        [Op.or]: [
+          { purchase_price: { [Op.lt]: '50000.00' } },
+          { purchase_price: '50000.00', id: { [Op.lt]: 9 } },
+        ],
+      });
+    });
+
+    it('sorts by name A to Z', async () => {
+      gameModel.findAll.mockResolvedValue([]);
+      await service.findAll({ sort: 'name' });
+      expect(gameModel.findAll.mock.calls[0][0].order).toEqual([['name', 'ASC'], ['id', 'ASC']]);
+    });
+
+    it('lets sort=newest override the duration order of max_duration', async () => {
+      gameModel.findAll.mockResolvedValue([]);
+      await service.findAll({ sort: 'newest', max_duration: 29 });
+      expect(gameModel.findAll.mock.calls[0][0].order).toEqual([['id', 'DESC']]);
+      expect(whereOf()).toContainEqual({ play_duration_minutes: { [Op.lte]: 29 } });
+    });
+
+    it('rejects a value cursor without a value', async () => {
+      const cursor = encodeCursor({ id: 7 }, filtersHash({ sort: 'name' }));
+      await expect(service.findAll({ sort: 'name', cursor })).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('range filters', () => {
+    it('maps player, age and duration ranges to conditions', async () => {
+      gameModel.findAll.mockResolvedValue([]);
+      await service.findAll({ min_players: 2, max_players: 4, min_age: 8, max_age: 11, min_duration: 30, max_duration: 60 });
+      expect(whereOf()).toEqual(
+        expect.arrayContaining([
+          { max_players: { [Op.gte]: 2 } },
+          { min_players: { [Op.lte]: 4 } },
+          { min_age: { [Op.gte]: 8 } },
+          { min_age: { [Op.lte]: 11 } },
+          { play_duration_minutes: { [Op.gte]: 30 } },
+          { play_duration_minutes: { [Op.lte]: 60 } },
+        ]),
+      );
+    });
+
+    it('rejects a range whose min is above its max', async () => {
+      await expect(service.findAll({ min_players: 5, max_players: 4 })).rejects.toThrow(BadRequestException);
+      await expect(service.findAll({ min_age: 12, max_age: 8 })).rejects.toThrow(BadRequestException);
+      await expect(service.findAll({ min_duration: 61, max_duration: 60 })).rejects.toThrow(BadRequestException);
+    });
+  });
 });

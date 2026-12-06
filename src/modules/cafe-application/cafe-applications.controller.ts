@@ -21,6 +21,7 @@ import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { CustomerOrdersGuard } from '../orders/guards/order-role.guard.js';
 import { CafeApplicationsService } from './cafe-applications.service.js';
 import { CreateCafeApplicationDto } from './dto/create-cafe-application.dto.js';
+import { CafeApplicationResponseDto, MyCafeApplicationsDto } from './dto/cafe-application-response.dto.js';
 
 @ApiTags('Cafe Applications')
 @ApiCookieAuth()
@@ -45,8 +46,13 @@ export class CafeApplicationsController {
     image: { type: 'string', format: 'binary', description: 'Optional cafe image (max 10 MB)' },
   } } })
   @ApiOperation({ summary: 'Submit a cafe application with an optional image' })
-  @ApiCreatedResponse({ type: ApiResponseDto })
-  @ApiConflictResponse({ type: ApiResponseDto })
+  @ApiCreatedResponse({ type: CafeApplicationResponseDto, description: 'The new application, status PENDING' })
+  @ApiConflictResponse({
+    type: ApiResponseDto,
+    description:
+      'code: APPLICATION_ALREADY_PENDING (one pending application per user) or ' +
+      'CAFE_ALREADY_REGISTERED (this user already owns a cafe)',
+  })
   submit(
     @Req() req: Request,
     @Body() dto: CreateCafeApplicationDto,
@@ -57,7 +63,7 @@ export class CafeApplicationsController {
 
   @Get()
   @ApiOperation({ summary: 'List my cafe applications' })
-  @ApiOkResponse({ type: ApiResponseDto })
+  @ApiOkResponse({ type: MyCafeApplicationsDto })
   listMine(@Req() req: Request) {
     return this.applications.listMine(this.userId(req));
   }

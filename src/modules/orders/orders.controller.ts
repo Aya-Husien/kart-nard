@@ -248,6 +248,26 @@ export class OrdersController {
     return this.orders.create(this.userId(req), dto);
   }
 
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Cancel my order',
+    description:
+      'Only while every item is still PENDING (before the shop confirms it). The order and its items become ' +
+      'CANCELLED, a coupon used on it can be used again, and the response is the order details.',
+  })
+  @ApiOkResponse({ type: ApiResponseDto, description: 'The cancelled order (same shape as GET /orders/{id}), status CANCELLED' })
+  @ApiNotFoundResponse({ type: ApiResponseDto, description: 'No such order (or not yours)' })
+  @ApiConflictResponse({
+    type: ApiResponseDto,
+    description:
+      'code: ORDER_NOT_CANCELLABLE (already confirmed), ORDER_ALREADY_CANCELLED, ' +
+      'SUBSCRIPTION_ORDER_NOT_CANCELLABLE (cancel the subscription instead)',
+  })
+  cancel(@Req() req: Request, @Param('id', ParseIntPipe) id: number) {
+    return this.orders.cancel(id, { userId: this.userId(req) });
+  }
+
   @Get()
   @ApiOperation({ summary: 'List my orders' })
   @ApiOkResponse({ type: ApiResponseDto })

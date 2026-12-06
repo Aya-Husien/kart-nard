@@ -3,12 +3,17 @@ import { createHash } from 'node:crypto';
 
 /**
  * Where the previous page ended. `id` is always set. `duration` is set only when
- * the list is sorted by play duration (the max_duration filter is used).
+ * the list is sorted by play duration (the max_duration filter without `sort`).
+ * `value` is the last row's sort value for the `sort` orders (price or name).
  */
 export interface CursorPosition {
   id: number;
   duration?: number;
+  value?: string;
 }
+
+/** What the current sort needs from a cursor besides the id. */
+export type CursorKind = 'id' | 'duration' | 'value';
 
 /**
  * Opaque cursor for GET /games: the last game's position plus a hash of the
@@ -17,6 +22,7 @@ export interface CursorPosition {
 interface CursorPayload {
   id: number;
   d?: number;
+  v?: string;
   f: string;
 }
 
@@ -44,17 +50,18 @@ export function filtersHash(filters: Record<string, unknown>): string {
 export function encodeCursor(position: CursorPosition, hash: string): string {
   const payload: CursorPayload = { id: position.id, f: hash };
   if (position.duration !== undefined) payload.d = position.duration;
+  if (position.value !== undefined) payload.v = position.value;
   return Buffer.from(JSON.stringify(payload)).toString('base64url');
 }
 
 /**
  * Returns where the previous page ended, or throws 400 INVALID_CURSOR.
- * `byDuration` says whether the current sort needs the duration in the cursor.
+ * `kind` says what the current sort needs in the cursor besides the id.
  */
 export function decodeCursor(
   cursor: string,
   expectedHash: string,
-  byDuration: boolean,
+  kind: CursorKind,
 ): CursorPosition {
   let payload: unknown;
   try {
@@ -62,9 +69,13 @@ export function decodeCursor(
   } catch {
     throw invalid();
   }
-  const { id, d, f } = (payload ?? {}) as Partial<CursorPayload>;
+  const { id, d, v, f } = (payload ?? {}) as Partial<CursorPayload>;
   if (!isPositiveInt(id) || f !== expectedHash) throw invalid();
-  if (!byDuration) return { id };
+  if (kind === 'id') return { id };
+  if (kind === 'value') {
+    if (typeof v !== 'string' || v.length > 200) throw invalid();
+    return { id, value: v };
+  }
   if (!isPositiveInt(d)) throw invalid();
   return { id, duration: d };
 }

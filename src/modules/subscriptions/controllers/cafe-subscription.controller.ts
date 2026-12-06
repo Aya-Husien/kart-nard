@@ -42,6 +42,12 @@ export class CafeSubscriptionController {
     summary: 'Create a B2B subscription request for my approved cafe',
     description: 'Requires an active cafe owned by the signed-in customer and an active B2B package.',
   })
+  @ApiConflictResponse({
+    type: ApiResponseDto,
+    description:
+      'code: CAFE_NOT_REGISTERED (no approved cafe owned by this user), CAFE_INACTIVE (the cafe is not ACTIVE), ' +
+      'or ACTIVE_SUBSCRIPTION_EXISTS. A wrong or inactive package is 400 INVALID_PACKAGE.',
+  })
   @ApiExtraModels(SubscriptionCreatedDto)
   @ApiCreatedResponse({
     schema: {

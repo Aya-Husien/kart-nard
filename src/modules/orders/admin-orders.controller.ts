@@ -4,7 +4,9 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  HttpCode,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -48,6 +50,26 @@ export class AdminOrdersController {
   @ApiNotFoundResponse({ type: ApiResponseDto })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.orders.findOne(id);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Cancel an order before dispatch',
+    description:
+      'While every item is PENDING, CONFIRMED or PREPARING. The order and its items become CANCELLED and a used ' +
+      'coupon is given back. Subscription orders are cancelled with their subscription.',
+  })
+  @ApiOkResponse({ type: ApiResponseDto, description: 'The cancelled order (same shape as GET /admin/orders/{id}), status CANCELLED' })
+  @ApiNotFoundResponse({ type: ApiResponseDto, description: 'No such order' })
+  @ApiConflictResponse({
+    type: ApiResponseDto,
+    description:
+      'code: ORDER_NOT_CANCELLABLE (an item is already DELIVERING or later), ORDER_ALREADY_CANCELLED, ' +
+      'SUBSCRIPTION_ORDER_NOT_CANCELLABLE (cancel the subscription instead)',
+  })
+  cancel(@Param('id', ParseIntPipe) id: number) {
+    return this.orders.cancel(id, { admin: true });
   }
 
   @Patch(':orderId/items/:itemId/status')

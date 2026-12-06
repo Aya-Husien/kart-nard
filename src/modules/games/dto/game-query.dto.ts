@@ -13,6 +13,10 @@ import {
 } from 'class-validator';
 import { GAME_LEVELS, type GameLevel } from '../game.model.js';
 
+/** Orders for GET /games?sort=. Ties are broken by id in the same direction. */
+export const GAME_SORTS = ['newest', 'name', 'rent-asc', 'rent-desc', 'buy-asc', 'buy-desc'] as const;
+export type GameSort = (typeof GAME_SORTS)[number];
+
 /** Query string for GET /games. Every filter is optional and they combine with AND. */
 export class GameQueryDto {
   @ApiPropertyOptional({
@@ -94,6 +98,71 @@ export class GameQueryDto {
   @IsInt()
   @Min(1)
   max_duration?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    description: 'Range of players (with max_players): games whose [min_players, max_players] overlaps it. Alone: games for at least this many players.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  min_players?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    description: 'Range of players (with min_players): games whose [min_players, max_players] overlaps it. Alone: games that can start with this many players or fewer.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  max_players?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    description: "Lowest game age rating: games whose min_age >= this (e.g. 12 for '12+').",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(120)
+  min_age?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    description: "Highest game age rating: games whose min_age <= this (e.g. 7 for 'under 8').",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(120)
+  max_age?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    description: 'Minimum play duration in minutes (with max_duration it is a range).',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  min_duration?: number;
+
+  @ApiPropertyOptional({
+    enum: GAME_SORTS,
+    description:
+      'Order of the list: newest (id DESC, the default), name (A→Z), rent-asc / rent-desc (rental price per day), ' +
+      'buy-asc / buy-desc (purchase price). Ties keep a stable id order, and next_cursor follows the chosen order. ' +
+      'When set, it replaces the duration order that max_duration alone gives.',
+  })
+  @IsOptional()
+  @IsIn(GAME_SORTS)
+  sort?: GameSort;
 
   @ApiPropertyOptional({
     type: Boolean,

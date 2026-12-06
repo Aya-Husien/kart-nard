@@ -328,6 +328,38 @@ export class OrdersRepository {
     return Number(usage?.count ?? 0);
   }
 
+  /** Every item of the order, locked, in id order (lock order: Order -> OrderItem). */
+  lockItems(orderId: number, transaction: Transaction) {
+    return this.items.findAll({
+      where: { order_id: orderId },
+      order: [['id', 'ASC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+  }
+
+  /**
+   * Marks the order and all its items CANCELLED. The coupon link is cleared so the
+   * coupon can be used again (orders.user_coupon_id is unique); discount_amount stays as history.
+   */
+  async cancelOrder(orderId: number, transaction: Transaction): Promise<void> {
+    await this.db.query(
+      `UPDATE order_items SET status = 'CANCELLED' WHERE order_id = $orderId`,
+      { bind: { orderId }, transaction },
+    );
+    await this.db.query(
+      `UPDATE orders SET status = 'CANCELLED', user_coupon_id = NULL, updated_at = NOW() WHERE id = $orderId`,
+      { bind: { orderId }, transaction },
+    );
+  }
+
+  async releaseCoupon(userCouponId: number, transaction: Transaction): Promise<void> {
+    await this.db.query(
+      'UPDATE user_coupons SET is_used = FALSE, used_at = NULL WHERE id = $id',
+      { bind: { id: userCouponId }, transaction },
+    );
+  }
+
   async markCouponUsed(id: number, transaction: Transaction): Promise<void> {
     await this.db.query(
       'UPDATE user_coupons SET is_used = TRUE, used_at = NOW() WHERE id = $id',

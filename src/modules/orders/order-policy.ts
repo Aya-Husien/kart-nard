@@ -18,9 +18,20 @@ const orderSteps = [
   OrderStatus.COMPLETED,
 ];
 export const pendingStatuses = itemSteps.slice(0, 4);
+/** Item statuses from which an order may still be cancelled: nothing has left the shop. */
+export const CUSTOMER_CANCELLABLE: readonly OrderItemStatus[] = [OrderItemStatus.PENDING];
+export const ADMIN_CANCELLABLE: readonly OrderItemStatus[] = [
+  OrderItemStatus.PENDING,
+  OrderItemStatus.CONFIRMED,
+  OrderItemStatus.PREPARING,
+];
+/** Steps an admin can move an item to (CANCELLED goes through the cancel route). */
+export const ITEM_STEP_TARGETS = itemSteps.slice(1);
 
 export function deriveOrderStatus(statuses: OrderItemStatus[]): OrderStatus {
   if (!statuses.length) throw new Error('Order has no items');
+  // An order is cancelled as a whole, so its items are all CANCELLED together.
+  if (statuses.every((s) => s === OrderItemStatus.CANCELLED)) return OrderStatus.CANCELLED;
   const index = Math.min(...statuses.map((s) => itemSteps.indexOf(s)));
   if (index < 0) throw new Error('Invalid item status');
   return orderSteps[index]!;
