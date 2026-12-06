@@ -5,6 +5,10 @@ on:
   workflow_call:
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: project
 jobs:
   backend-quality:
     runs-on: ubuntu-latest
@@ -21,7 +25,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: project/package-lock.json
       - run: npm ci
       - run: npm run lint:check
       - run: npm run build

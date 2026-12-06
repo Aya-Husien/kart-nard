@@ -1,3 +1,6 @@
+// Load .env before any module is evaluated: decorators such as the uploads
+// static folder (media.module.ts) read process.env at import time.
+import 'dotenv/config';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';

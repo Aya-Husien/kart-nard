@@ -2,6 +2,9 @@
 /dist
 /node_modules
 /build
+/project/dist
+/project/node_modules
+/project/build
 
 # TypeScript build cache
 *.tsbuildinfo
@@ -21,9 +24,12 @@ lerna-debug.log*
 # Tests
 /coverage
 /.nyc_output
+/project/coverage
+/project/.nyc_output
 
 # IDEs and editors
 /.idea
+/project/.idea
 .project
 .classpath
 .c9/
@@ -64,3 +70,4 @@ umzug.json
 # Personal Claude Code instructions (not shared)
 CLAUDE.md
 /uploads
+/project/uploads

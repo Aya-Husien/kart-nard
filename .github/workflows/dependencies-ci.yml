@@ -5,6 +5,10 @@ on:
   workflow_call:
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: project
 jobs:
   npm-audit:
     runs-on: ubuntu-latest

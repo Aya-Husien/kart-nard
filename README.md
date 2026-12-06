@@ -11,19 +11,19 @@ Board-game rental, eligible purchase, cafe booking and subscription platform. Th
 
 | Topic | Reference |
 |---|---|
-| Project overview | [PROJECT-OVERVIEW.md](PROJECT-OVERVIEW.md) |
-| System design | [Architecture SVG](system-design/architecture.svg) · [Design notes](system-design/README.md) · [Cache](system-design/cache-flow.svg) · [Cron jobs](system-design/scheduled-jobs.svg) |
-| API reference | [swagger.json](swagger/swagger.json) · [API catalog](swagger/API-CATALOG.md) · [Export instructions](swagger/README.md) |
-| Database | [Full ERD SVG](database-design/erd.svg) · [Relationship overview](database-design/erd-overview.svg) · [Data dictionary](database-design/README.md) |
-| Authorization | [Role design](role-permission-design/role-permission-design.md) · [Diagram](role-permission-design/authorization.svg) |
-| Performance | [PERFORMANCE-OPTIMIZATION.md](PERFORMANCE-OPTIMIZATION.md) |
+| Project overview | [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) |
+| System design | [Architecture SVG](system-design.svg) · [Design notes](project/docs/system-design/README.md) · [Cache](project/docs/system-design/cache-flow.svg) · [Cron jobs](project/docs/system-design/scheduled-jobs.svg) |
+| API reference | [swagger.json](swagger.json) |
+| Database | [Full ERD SVG](database-erd.svg) |
+| Authorization | [Role and permission design](role-permission-design.svg) |
+| Performance | [PERFORMANCE_OPTIMIZATION.md](PERFORMANCE_OPTIMIZATION.md) |
 | Testing | [Test inventory](test/README.md) · [Test flow](ci-cd/testing-flow.svg) |
 | CI/CD | [Pipeline design](ci-cd/README.md) · [Pipeline SVG](ci-cd/pipeline.svg) |
-| AI tools | [AI-TOOLS.md](AI-TOOLS.md) |
+| AI tools | [AI_TOOLS.md](AI_TOOLS.md) |
 
 ## Architecture at a glance
 
-![System architecture](system-design/architecture.svg)
+![System architecture](system-design.svg)
 
 The API is a modular monolith. PostgreSQL stores authoritative business data and sessions; Redis handles the category/cafe list cache, BullMQ queues and assistant drafts. Scheduled work recovers pending deliveries, completes reservations, issues loyalty coupons and expires subscriptions. Financial calculations and booking checks remain on the backend.
 
@@ -69,7 +69,7 @@ The original source is placed under `project/` for the evaluation repository. Ru
 
 ## Run tests
 
-Run from the original project root with original `src/`, `test/`, `scripts/`, migrations and Vitest configs intact.
+Run from `project/` (`cd project`), where `src/`, `test/`, `scripts/`, the migrations and the Vitest configs live.
 
 | Command | Scope |
 |---|---|
