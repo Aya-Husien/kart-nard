@@ -1,13 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/sequelize';
 import { Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import type { OrderItemStatus } from '../order-items/enums/order-item-status.enum.js';
 import type { CreateOrderDto } from './dto/create-order.dto.js';
+import type { QuoteOrderDto } from './dto/quote-order.dto.js';
 import type { OrderQueryDto } from './dto/order-query.dto.js';
 import { OrderStatus } from './enums/order-status.enum.js';
-import { itemData, orderData, snapshot } from './mappers/order.mapper.js';
-import { decimal } from './order-policy.js';
+import { itemData, itemPricing, orderData, pricingData, snapshot } from './mappers/order.mapper.js';
+import { cents, decimal } from './order-policy.js';
 import { OrdersRepository } from './repositories/orders.repository.js';
 import { OrderCouponService } from './services/order-coupon.service.js';
 import { OrderInventoryService } from './services/order-inventory.service.js';
@@ -35,23 +36,11 @@ export class OrdersService {
     return this.db.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
       async (transaction) => {
-        const games = await this.inventory.validateAvailability(
-          dto,
-          transaction,
-        );
-        const { rows, total } = this.pricing.calculate(dto, games);
-        const couponCode = dto.coupon_code;
-        const coupon =
-          couponCode === undefined || couponCode === null
-            ? null
-            : await this.coupons.apply(
-              userId,
-              couponCode,
-              total,
-              transaction,
-            );
-
-        const discount = coupon?.discount ?? 0n;
+        const { games, rows, total, depositTotal, coupon, discount } = await this.prepare(userId, dto, transaction, true);
+        const payable = total + depositTotal - discount;
+        if (dto.expected_total_amount !== undefined && cents(dto.expected_total_amount) !== payable) {
+          throw new ConflictException({ code: 'ORDER_PRICE_CHANGED', message: 'Order price changed. Request a new quote.', ...pricingData(dto.order_type, total, depositTotal, discount) });
+        }
         const order = await this.repository.createOrder(
           {
             user_id: userId,
@@ -61,7 +50,8 @@ export class OrdersService {
             order_type: dto.order_type,
             status: OrderStatus.PENDING,
             discount_amount: decimal(discount),
-            total_amount: decimal(total - discount),
+            security_deposit_total: decimal(depositTotal),
+            total_amount: decimal(payable),
           },
           transaction,
         );
@@ -79,6 +69,35 @@ export class OrdersService {
         };
       },
     );
+  }
+
+  // Quote is read-only, consistent at one database snapshot, and never redeems a coupon.
+  async quote(userId: number, dto: QuoteOrderDto) {
+    validateCreate(dto);
+    return this.db.transaction(
+      { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
+      async (transaction) => {
+        const { games, rows, total, depositTotal, discount } = await this.prepare(userId, dto, transaction, false);
+        return {
+          order_type: dto.order_type,
+          ...pricingData(dto.order_type, total, depositTotal, discount),
+          items: rows.map((row) => ({
+            game_id: row.game_id, game_name: games.get(row.game_id)?.name ?? null,
+            quantity: row.quantity, item_type: row.item_type,
+            rental_duration: row.rental_duration, requested_start_date: row.requested_start_date,
+            requested_end_date: row.requested_end_date,
+            ...itemPricing(row),
+          })),
+        };
+      },
+    );
+  }
+
+  private async prepare(userId: number, dto: QuoteOrderDto, transaction: Transaction, consume: boolean) {
+    const games = await this.inventory.validateAvailability(userId, dto, transaction, consume);
+    const { rows, total, depositTotal } = this.pricing.calculate(dto, games);
+    const coupon = dto.coupon_code == null ? null : await this.coupons.apply(userId, dto.coupon_code, total, transaction, consume);
+    return { games, rows, total, depositTotal, coupon, discount: coupon?.discount ?? 0n };
   }
 
   findAll(query: OrderQueryDto, userId?: number) {

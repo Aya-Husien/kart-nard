@@ -10,6 +10,10 @@ import {
   IsOptional,
   ValidateNested,
   IsObject,
+  IsNumber,
+  Min,
+  Max,
+  ValidateIf,
 } from 'class-validator';
 
 import { OrderType } from '../enums/order-type.enum.js';
@@ -40,6 +44,13 @@ export class CreateOrderDto {
   @MinLength(1)
   @MaxLength(100)
   coupon_code?: string | null;
+
+  @ApiPropertyOptional({ example: 56250, description: 'Optional quoted payable amount. If the current price differs, creation returns 409.' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999.99)
+  expected_total_amount?: number;
 
   @ApiProperty({ type: [CreateOrderItemDto] })
   @IsArray()

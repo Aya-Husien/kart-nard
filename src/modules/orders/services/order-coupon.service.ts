@@ -17,6 +17,7 @@ export class OrderCouponService {
     code: string,
     total: bigint,
     transaction: Transaction,
+    consume = true,
   ) {
     // Always lock the coupon definition before the assigned user coupon.
     const reference = await this.repository.findCouponReference(
@@ -28,6 +29,7 @@ export class OrderCouponService {
     const coupon = await this.repository.lockCoupon(
       reference.coupon_id,
       transaction,
+      consume,
     );
     if (!coupon) throw new NotFoundException('Coupon not found');
     const assigned = await this.repository.lockUserCoupon(
@@ -35,6 +37,7 @@ export class OrderCouponService {
       userId,
       code,
       transaction,
+      consume,
     );
     if (!assigned || assigned.coupon_id !== coupon.id)
       throw new NotFoundException('Coupon not found');
@@ -62,7 +65,7 @@ export class OrderCouponService {
       coupon.discount_type,
       cents(coupon.discount_value),
     );
-    await this.repository.markCouponUsed(assigned.id, transaction);
+    if (consume) await this.repository.markCouponUsed(assigned.id, transaction);
     return { id: assigned.id, discount };
   }
 }
