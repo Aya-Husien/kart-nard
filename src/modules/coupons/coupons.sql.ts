@@ -7,7 +7,7 @@ export const ISSUE_LOYALTY_SQL = `
     JOIN users u ON u.id = o.user_id
     JOIN roles r ON r.id = u.role_id
     WHERE o.status = 'COMPLETED'
-      AND o.loyalty_user_coupon_id IS NULL AND o.total_amount > 0
+      AND o.loyalty_user_coupon_id IS NULL AND o.total_amount > 0 AND o.total_amount > o.security_deposit_total
       AND u.status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
       AND r.name = 'CUSTOMER'
     GROUP BY o.user_id
@@ -20,7 +20,7 @@ export const ISSUE_LOYALTY_SQL = `
     CROSS JOIN LATERAL (
       SELECT o.id FROM orders o
       WHERE o.user_id = e.user_id AND o.status = 'COMPLETED'
-        AND o.loyalty_user_coupon_id IS NULL AND o.total_amount > 0
+        AND o.loyalty_user_coupon_id IS NULL AND o.total_amount > 0 AND o.total_amount > o.security_deposit_total
       ORDER BY o.id LIMIT $ordersRequired::int
     ) candidate
   ), rewards AS MATERIALIZED (
@@ -43,7 +43,7 @@ export const ISSUE_LOYALTY_SQL = `
     UPDATE orders o SET loyalty_user_coupon_id = a.id
     FROM selected_orders s JOIN assigned a ON a.user_id = s.user_id
     WHERE o.id = s.order_id AND o.loyalty_user_coupon_id IS NULL
-      AND o.status = 'COMPLETED' AND o.total_amount > 0
+      AND o.status = 'COMPLETED' AND o.total_amount > 0 AND o.total_amount > o.security_deposit_total
     RETURNING o.id
   )
   SELECT (SELECT COUNT(*)::int FROM assigned) AS issued,

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Post,
@@ -33,6 +34,7 @@ import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { CustomerOrdersGuard } from './guards/order-role.guard.js';
 import { OrdersService } from './orders.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
+import { QuoteOrderDto } from './dto/quote-order.dto.js';
 import { OrderQueryDto } from './dto/order-query.dto.js';
 import { OrderType } from './enums/order-type.enum.js';
 
@@ -56,6 +58,16 @@ const today = bookingToday();
 export class OrdersController {
   constructor(private readonly orders: OrdersService) { }
 
+  @Post('quote')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Quote order price without creating an order or consuming a coupon', description: 'Rental fee plus a refundable 25% deposit on each rental item before discount, minus rental discount. No delivery fee. Prices and availability are rechecked on creation.' })
+  @ApiOkResponse({ description: 'Pricing breakdown', schema: { example: { order_type: 'RENTAL', items_subtotal: 45000, rental_fee: 45000, security_deposit_total: 11250, discount_amount: 0, total_amount: 56250, items: [{ game_id: 1, quantity: 1, unit_price: 15000, rental_duration: 3, subtotal: 45000, rental_fee: 45000, security_deposit_total: 11250, total_amount: 56250 }] } } })
+  @ApiNotFoundResponse({ type: ApiResponseDto })
+  @ApiConflictResponse({ type: ApiResponseDto })
+  quote(@Req() req: Request, @Body() dto: QuoteOrderDto) {
+    return this.orders.quote(this.userId(req), dto);
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Create a rental or purchase order',
@@ -71,8 +83,8 @@ export class OrdersController {
 
       Purchase rules:
       - Rental dates and duration must not be provided.
-      - Open to every customer: no previous rental of the game is required.
-      - Stock is checked; a purchase cannot take a copy already reserved for a rental.
+      - Customer must have previously completed a rental
+        of the requested game.
     `,
   })
   @ApiBody({

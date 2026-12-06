@@ -1,17 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectConnection } from '@nestjs/sequelize';
-import { Transaction } from 'sequelize';
-import { Sequelize } from 'sequelize-typescript';
-import { GamesService } from '../../games/services/games.service.js';
 import { addDays, bookingToday, MAX_ADVANCE_DAYS, MAX_RENTAL_DAYS, dateDay } from '../../orders/booking/booking-date.policy.js';
 import type { CreateOrderDto } from '../../orders/dto/create-order.dto.js';
 import { OrderType } from '../../orders/enums/order-type.enum.js';
-import { decimal } from '../../orders/order-policy.js';
 import { OrdersService } from '../../orders/orders.service.js';
-import { OrderCouponService } from '../../orders/services/order-coupon.service.js';
-import { OrderInventoryService } from '../../orders/services/order-inventory.service.js';
-import { OrderPricingService } from '../../orders/services/order-pricing.service.js';
-import { validateCreate } from '../../orders/validators/order.validator.js';
 import { cleanText, enumArg, intArg } from '../input-guard.js';
 import { DraftStore, DraftStoreUnavailable, DRAFT_TTL_SECONDS, type OrderDraft } from './draft.store.js';
 import { BUSY_MESSAGE, friendlyMessage, GENERIC_FAILURE, PENDING_ORDER_MESSAGE } from './friendly-errors.js';
@@ -44,28 +35,17 @@ export interface ConfirmResult {
   order?: { id: number; status: string; total_amount: number };
 }
 
-/** Thrown inside the dry-run transaction so that nothing is ever saved while quoting. */
-class DryRunDone extends Error {
-  constructor(readonly summary: OrderSummary) { super('dry run'); }
-}
-
 @Injectable()
 export class OrderActionsService {
   private readonly logger = new Logger(OrderActionsService.name);
 
   constructor(
-    @InjectConnection() private readonly db: Sequelize,
-    private readonly games: GamesService,
     private readonly orders: OrdersService,
-    private readonly inventory: OrderInventoryService,
-    private readonly pricing: OrderPricingService,
-    private readonly coupons: OrderCouponService,
     private readonly drafts: DraftStore,
   ) {}
 
   /**
-   * Checks an order exactly like creating it would (stock, dates, coupon, purchase rule) inside a
-   * transaction that is always rolled back, then keeps it as a draft for the confirm button.
+   * Uses the shared read-only order quote, then stores the confirmed price in a draft.
    */
   async prepare(userId: number, args: Args): Promise<PrepareResult> {
     // One pending order per customer. A new one may only take its place when the customer asked to change it.
@@ -82,24 +62,15 @@ export class OrderActionsService {
     if ('error' in parsed) return { ok: false, user_message: parsed.error, missing: parsed.missing };
     const dto = parsed.dto;
 
-    const names = new Map<number, string>();
-    for (const item of dto.items) {
-      try {
-        names.set(item.game_id, (await this.games.findOne(item.game_id)).name);
-      } catch {
-        return { ok: false, user_message: 'ما لقيت واحدة من الألعاب يلي ذكرتها. خليني أبحثلك عنها بالاسم.' };
-      }
-    }
-
     try {
-      validateCreate(dto);
-      const summary = await this.quote(userId, dto, names);
+      const summary = await this.quote(userId, dto);
+      const order = { ...dto, expected_total_amount: Number(summary.total) };
       let draft = existing && replace
-        ? await this.drafts.replace(userId, existing.draft.draft_id, dto, summary)
+        ? await this.drafts.replace(userId, existing.draft.draft_id, order, summary)
         : null;
       const replaced = draft !== null;
       // Nothing to replace any more (confirmed/cancelled/expired meanwhile): save as a normal new draft.
-      draft ??= await this.drafts.save(userId, dto, summary);
+      draft ??= await this.drafts.save(userId, order, summary);
       if (!draft) {
         // Another request saved a draft for this customer while we were checking.
         const winner = await this.drafts.peek(userId);
@@ -116,7 +87,7 @@ export class OrderActionsService {
     } catch (error) {
       if (error instanceof DraftStoreUnavailable) return { ok: false, user_message: BUSY_MESSAGE };
       this.log('prepare', error);
-      return { ok: false, user_message: friendlyMessage(error, names) };
+      return { ok: false, user_message: friendlyMessage(error) };
     }
   }
 
@@ -143,6 +114,10 @@ export class OrderActionsService {
         status: 'expired',
         message: 'انتهت مهلة تأكيد هالطلب (10 دقايق) أو انلغى 🙏 احكي مع كريم من جديد وبجهّزلك الطلب بثواني.',
       };
+    }
+    // Older drafts predate the new pricing breakdown. Never confirm an unseen deposit.
+    if (draft.order.expected_total_amount === undefined) {
+      return { status: 'failed', message: 'تغيّر حساب السعر. خلينا نجهّز الطلب من جديد ونتأكد من المبلغ قبل التأكيد.' };
     }
     const names = new Map(draft.summary.items.map((i) => [i.game_id, i.name] as const));
     try {
@@ -171,37 +146,31 @@ export class OrderActionsService {
     return { cancelled, message: cancelled ? 'تمام، لغيت الطلب المقترح. بدك شي تاني؟' : 'ما في طلب معلّق لإلغائه.' };
   }
 
-  private async quote(userId: number, dto: CreateOrderDto, names: ReadonlyMap<number, string>): Promise<OrderSummary> {
-    try {
-      await this.db.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
-        const games = await this.inventory.validateAvailability( dto, transaction);
-        const { rows, total } = this.pricing.calculate(dto, games);
-        const coupon = dto.coupon_code ? await this.coupons.apply(userId, dto.coupon_code, total, transaction) : null;
-        const discount = coupon?.discount ?? 0n;
-        throw new DryRunDone({
-          order_type: dto.order_type,
-          address: dto.address,
-          coupon_code: dto.coupon_code ?? null,
-          items: rows.map((r) => ({
-            game_id: r.game_id,
-            name: names.get(r.game_id) ?? String(r.game_id),
-            quantity: r.quantity,
-            unit_price: r.unit_price,
-            line_total: r.subtotal,
-            ...(r.rental_duration ? { rental_days: r.rental_duration } : {}),
-            ...(r.requested_start_date ? { start_date: r.requested_start_date } : {}),
-            ...(r.requested_end_date ? { end_date: r.requested_end_date } : {}),
-          })),
-          subtotal: decimal(total),
-          discount: decimal(discount),
-          total: decimal(total - discount),
-        });
-      });
-    } catch (error) {
-      if (error instanceof DryRunDone) return error.summary; // rolled back on purpose
-      throw error;
-    }
-    throw new Error('dry run did not finish');
+  private async quote(userId: number, dto: CreateOrderDto): Promise<OrderSummary> {
+    const quote = await this.orders.quote(userId, dto);
+    return {
+      order_type: quote.order_type,
+      address: dto.address,
+      coupon_code: dto.coupon_code ?? null,
+      items: quote.items.map((item) => ({
+        game_id: item.game_id,
+        name: item.game_name ?? String(item.game_id),
+        quantity: item.quantity,
+        unit_price: item.unit_price.toFixed(2),
+        line_total: item.subtotal.toFixed(2),
+        rental_fee: item.rental_fee.toFixed(2),
+        security_deposit_total: item.security_deposit_total.toFixed(2),
+        total_amount: item.total_amount.toFixed(2),
+        ...(item.rental_duration ? { rental_days: item.rental_duration } : {}),
+        ...(item.requested_start_date ? { start_date: item.requested_start_date } : {}),
+        ...(item.requested_end_date ? { end_date: item.requested_end_date } : {}),
+      })),
+      subtotal: quote.items_subtotal.toFixed(2),
+      rental_fee: quote.rental_fee.toFixed(2),
+      security_deposit_total: quote.security_deposit_total.toFixed(2),
+      discount: quote.discount_amount.toFixed(2),
+      total: quote.total_amount.toFixed(2),
+    };
   }
 
   /** Strict allow-list parsing of what the model sent. Dates are computed here, never by the model. */

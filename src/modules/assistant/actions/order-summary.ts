@@ -5,6 +5,9 @@ export interface OrderSummaryLine {
   quantity: number;
   unit_price: string;
   line_total: string;
+  rental_fee: string;
+  security_deposit_total: string;
+  total_amount: string;
   rental_days?: number;
   start_date?: string;
   end_date?: string;
@@ -16,6 +19,8 @@ export interface OrderSummary {
   address: string;
   coupon_code: string | null;
   subtotal: string;
+  rental_fee: string;
+  security_deposit_total: string;
   discount: string;
   total: string;
 }

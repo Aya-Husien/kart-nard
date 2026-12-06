@@ -1,4 +1,4 @@
-import { ConflictException,  Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Transaction } from 'sequelize';
 import type { OrderItem } from '../../order-items/models/order-item.model.js';
 import type { CreateOrderDto } from '../dto/create-order.dto.js';
@@ -11,12 +11,12 @@ import type { AvailabilityRequest, AvailabilityRow, InventoryRow } from '../type
 
 @Injectable()
 export class OrderInventoryService {
-  constructor(private readonly repository: OrdersRepository) { }
+  constructor(private readonly repository: OrdersRepository) {}
 
-  async validateAvailability( dto: CreateOrderDto, transaction: Transaction) {
+  async validateAvailability(userId: number, dto: Pick<CreateOrderDto, 'order_type' | 'items' | 'coupon_code'>, transaction: Transaction, lock = true) {
     const ids = dto.items.map((item) => item.game_id).sort((a, b) => a - b);
     // Separate statements: READ COMMITTED must see reservations committed by a previous lock holder.
-    const games = await this.repository.lockGames(ids, transaction);
+    const games = await this.repository.lockGames(ids, transaction, lock);
     if (games.length !== ids.length) throw new NotFoundException('Game not found');
     const today = bookingToday();
     validateCreate(dto, today); // Recheck the date window after waiting for game locks.
@@ -34,7 +34,12 @@ export class OrderInventoryService {
       if (game.status !== 'ACTIVE') throw new ConflictException(`Game ${game.id} is inactive`);
       this.assertCapacity(game, reservations.get(game.id), input.quantity);
     }
-    
+    if (!isRental) {
+      const eligible = await this.repository.eligibleGameIds(userId, ids, transaction);
+      for (const id of ids) {
+        if (!eligible.has(id)) throw new ForbiddenException(`Complete a rental of game ${id} before purchasing it`);
+      }
+    }
     return byId;
   }
 
@@ -52,16 +57,6 @@ export class OrderInventoryService {
     const game = await this.lockGame(item.game_id, transaction);
     const start = new Date();
     const today = bookingToday(start);
-    // Prevent early rental delivery.
-    if (
-      item.item_type === OrderType.RENTAL &&
-      item.requested_start_date &&
-      today < item.requested_start_date
-    ) {
-      throw new ConflictException(
-        'Cannot deliver before the requested start date',
-      );
-    }
     // Actual receipt (not dispatch) starts the paid duration. Recheck the shifted period.
     await this.validateHandover(item, game, today, today, transaction);
     if (item.item_type === OrderType.PURCHASE) {
@@ -107,7 +102,7 @@ export class OrderInventoryService {
     if (!rental?.actual_return_date) throw new ConflictException('Rental must be returned before completion');
     const inspection = await this.repository.lockInspection(rental.id, transaction);
     if (!inspection || inspection.good_quantity < 0 || inspection.damaged_quantity < 0 ||
-      inspection.good_quantity + inspection.damaged_quantity !== item.quantity) {
+        inspection.good_quantity + inspection.damaged_quantity !== item.quantity) {
       throw new ConflictException('A complete return inspection is required');
     }
     if (game.rented_quantity < item.quantity || game.stock_quantity < game.rented_quantity) {
