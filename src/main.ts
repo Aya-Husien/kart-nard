@@ -16,6 +16,8 @@ async function bootstrap() {
     helmet({
       contentSecurityPolicy: false,
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts: false,
+      frameguard: false,
     }),
   );
 
