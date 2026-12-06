@@ -1,6 +1,16 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { CafesService } from './cafes.service.js';
+
+const passthrough = { getOrLoad: (_k: string, load: () => Promise<unknown>) => load(), invalidate: async () => undefined };
+/** In-memory stand-in with the same contract as the Redis cache. */
+const statefulCache = () => {
+  const m = new Map<string, unknown>();
+  return {
+    getOrLoad: async (k: string, load: () => Promise<unknown>) => (m.has(k) ? m.get(k) : (m.set(k, await load()), m.get(k))),
+    invalidate: async (k: string) => void m.delete(k),
+  };
+};
 
 // Only the URL builder is mocked (it reads env); the real DTO factories run.
 vi.mock('../media/media-url.js', () => ({
@@ -37,7 +47,7 @@ describe('CafesService', () => {
     gameModel = { findAll: vi.fn() };
     mediaService = { findByOwners: vi.fn() };
     mediaModel = { findOne: vi.fn() };
-    service = new CafesService(db as any, cafeModel as any, gameModel as any, mediaModel as any, mediaService as any);
+    service = new CafesService(db as any, cafeModel as any, gameModel as any, mediaModel as any, mediaService as any, passthrough as any);
   });
 
   describe('findAll', () => {
@@ -138,7 +148,6 @@ describe('CafesService list cache', () => {
   let db: any, cafeModel: any, mediaModel: any, mediaService: any, service: CafesService;
 
   beforeEach(() => {
-    vi.stubEnv('NODE_ENV', 'production'); // caching is off under NODE_ENV=test
     db = { transaction: vi.fn(async (cb: any) => cb(tx)), query: vi.fn() };
     cafeModel = { findAll: vi.fn().mockResolvedValue([cafe()]), findByPk: vi.fn() };
     mediaModel = { findOne: vi.fn() };
@@ -147,10 +156,8 @@ describe('CafesService list cache', () => {
       attachMany: vi.fn(),
       removeInTransaction: vi.fn(),
     };
-    service = new CafesService(db, cafeModel, { findAll: vi.fn() } as any, mediaModel, mediaService);
+    service = new CafesService(db, cafeModel, { findAll: vi.fn() } as any, mediaModel, mediaService, statefulCache() as any);
   });
-  afterEach(() => vi.unstubAllEnvs());
-
   const listCalls = async (write: () => Promise<unknown>) => {
     await service.findAll();
     await service.findAll();

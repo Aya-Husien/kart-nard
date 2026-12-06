@@ -13,29 +13,28 @@ import  { CafeDetailDto } from './dto/cafe-detail.dto.js';
 import { CafeResponseDto } from './dto/cafe-response.dto.js';
 import { UpdateCafeDto } from './dto/update-cafe.dto.js';
 import { AddCafeMediaDto } from './dto/add-cafe-media.dto.js';
-import { TtlCache, listCacheTtl } from '../../common/cache/ttl-cache.js';
+import { CACHE_KEYS, RedisCacheService } from '../infrastructure/cache/redis-cache.service.js';
 
 @Injectable()
 export class CafesService {
-  /** Public cafes list (details are NOT cached: they depend on time and delivery state). */
-  private readonly listCache = new TtlCache<CafeListItemDto[]>(listCacheTtl());
-
   constructor(
     @InjectConnection() private readonly db: Sequelize,
     @InjectModel(Cafe) private readonly cafeModel: typeof Cafe,
     @InjectModel(Game) private readonly gameModel: typeof Game,
     @InjectModel(Media) private readonly mediaModel: typeof Media,
     private readonly mediaService: MediaService,
+    private readonly cache: RedisCacheService,
   ) {}
 
   /** All cafes (ACTIVE + INACTIVE) with primary image. 2 queries total, no pagination. */
   findAll(): Promise<CafeListItemDto[]> {
-    return this.listCache.getOrLoad(() => this.loadList());
+    // Cached 10 min in Redis. Details are NOT cached: they depend on time and delivery state.
+    return this.cache.getOrLoad(CACHE_KEYS.CAFES_LIST, () => this.loadList());
   }
 
   /** Call after anything that changes a cafe row or its images (also from other modules, after commit). */
-  invalidateListCache(): void {
-    this.listCache.invalidate();
+  invalidateListCache(): Promise<void> {
+    return this.cache.invalidate(CACHE_KEYS.CAFES_LIST);
   }
 
   private async loadList(): Promise<CafeListItemDto[]> {
@@ -175,7 +174,7 @@ export class CafesService {
         media: (media.get(id) ?? []).map(MediaResponseDto.from),
       };
     });
-    this.listCache.invalidate(); // committed
+    await this.cache.invalidate(CACHE_KEYS.CAFES_LIST); // committed
     return result;
   }
 
@@ -191,7 +190,7 @@ export class CafesService {
       }
       return { ...CafeResponseDto.from(cafe), status: 'INACTIVE' as const };
     });
-    this.listCache.invalidate(); // committed
+    await this.cache.invalidate(CACHE_KEYS.CAFES_LIST); // committed
     return result;
   }
 
@@ -214,7 +213,7 @@ export class CafesService {
       });
     } finally {
       // Some files may be saved even when the call fails part-way.
-      this.listCache.invalidate();
+      await this.cache.invalidate(CACHE_KEYS.CAFES_LIST);
     }
     const allMedia = await this.mediaService.findByOwners('CAFE', [id]);
     return {
@@ -251,7 +250,7 @@ export class CafesService {
       }
       await this.mediaService.removeInTransaction('CAFE', cafeId, mediaId, transaction);
     });
-    this.listCache.invalidate(); // committed
+    await this.cache.invalidate(CACHE_KEYS.CAFES_LIST); // committed
     return { id: mediaId, deleted: true };
   }
 

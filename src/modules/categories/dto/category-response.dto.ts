@@ -11,7 +11,7 @@ export class CategoryResponseDto {
   })
   description!: string | null;
 
-  static from(c: Category): CategoryResponseDto {
+  static from(c: Pick<Category, 'id' | 'name' | 'description'>): CategoryResponseDto {
     return { id: c.id, name: c.name, description: c.description };
   }
 }

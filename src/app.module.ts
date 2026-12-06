@@ -14,6 +14,7 @@ import { CafeApplicationsModule } from './modules/cafe-application/cafe-applicat
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 import { PackagesModule } from './modules/packages/packages.module.js';
 import { StatisticsModule } from './modules/statistics/statistics.module.js';
+import { CacheModule } from './modules/infrastructure/cache/cache.module.js';
 import { HealthController } from './health.controller.js';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
@@ -24,6 +25,7 @@ import { AssistantModule } from './modules/assistant/assistant.module.js';
     ScheduleModule.forRoot(),
 
     CoreModule,
+    CacheModule,
     AuthModule,
     AddressesModule,
     CategoriesModule,

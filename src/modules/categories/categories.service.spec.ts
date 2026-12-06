@@ -1,9 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/sequelize';
 import { Category } from './category.model.js';
 import { CategoriesService } from './categories.service.js';
+import { RedisCacheService } from '../infrastructure/cache/redis-cache.service.js';
+
+const passthrough = { getOrLoad: (_k: string, load: () => Promise<unknown>) => load(), invalidate: async () => undefined };
+/** In-memory stand-in with the same contract as the Redis cache. */
+const statefulCache = () => {
+  const m = new Map<string, unknown>();
+  return {
+    getOrLoad: async (k: string, load: () => Promise<unknown>) => (m.has(k) ? m.get(k) : (m.set(k, await load()), m.get(k))),
+    invalidate: async (k: string) => void m.delete(k),
+  };
+};
 
 describe('CategoriesService', () => {
   let service: CategoriesService;
@@ -20,6 +31,7 @@ describe('CategoriesService', () => {
       providers: [
         CategoriesService,
         { provide: getModelToken(Category), useValue: model },
+        { provide: RedisCacheService, useValue: passthrough },
       ],
     }).compile();
     service = mod.get(CategoriesService);
@@ -67,12 +79,9 @@ describe('CategoriesService list cache', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.stubEnv('NODE_ENV', 'production'); // caching is off under NODE_ENV=test
-    service = new CategoriesService(model as any);
+    service = new CategoriesService(model as any, statefulCache() as any);
     model.findAll.mockResolvedValue([]);
   });
-  afterEach(() => vi.unstubAllEnvs());
-
   it('serves the second findAll from cache', async () => {
     await service.findAll();
     await service.findAll();
